@@ -19,6 +19,7 @@
 
 import { api, bandeau, cacheLesBandeaux, elements, messageDe } from "./elements.js";
 import { montreLaVue } from "./etat.js";
+import { montreLOnglet, signaleUneNouvellePartie } from "./onglets.js";
 import { afficheLaManche, texteDeLaDuree, texteDuScore } from "./manche.js";
 import { formateLHeure } from "./matchs.js";
 import { versChampDate } from "./recuperation.js";
@@ -41,11 +42,11 @@ const DUREE_NOUVELLE_MS = 8000;
 /** Marge autour des parties pour la fenetre de recuperation : leurs heures sont exactes. */
 const MARGE_MS = 60 * 1000;
 
-/** Au-dela de cet ecart entre deux parties, la serie est finie. */
-const PAUSE_ENTRE_SERIES_MS = 30 * 60 * 1000;
-
-/** Parties montrees d'abord, puis ajoutees par « Voir plus ». */
-const PAR_PAGE = 30;
+/**
+ * Parties montrees d'abord, puis ajoutees par « Voir plus » : le reglage
+ * `partiesAffichees`, lu au demarrage. 30 en attendant.
+ */
+let parPage = 30;
 
 /**
  * Une ligne affichee, et ce qu'elle montre : on ne la retouche que si la
@@ -78,11 +79,9 @@ const idsVus = new Set();
 let partiesCourantes = [];
 
 /** Nombre de parties demandees a l'historique. */
-let limite = PAR_PAGE;
+let limite = parPage;
 
-/** Derniers etats connus, pour decider si le bloc se montre. */
-/** @type {EtatDeVeille | undefined} */
-let veilleConnue;
+/** Dernier etat de l'historique : sa serie sert a « Récupérer ces parties ». */
 /** @type {EtatDeLHistorique | undefined} */
 let historiqueConnu;
 
@@ -376,30 +375,6 @@ function partiesARecuperer(parties) {
     );
 }
 
-/**
- * La derniere serie : les parties les plus recentes, tant que deux parties
- * voisines ne sont pas separees de plus de `PAUSE_ENTRE_SERIES_MS`. Une partie
- * sans heure (annonce en cours) en fait partie.
- * @param {readonly PartieSuivie[]} parties la plus recente en tete
- */
-export function derniereSerie(parties) {
-  /** @type {PartieSuivie[]} */
-  const serie = [];
-  /** @type {number | undefined} */
-  let debutDeLaSuivante;
-  for (const partie of parties) {
-    if (partie.debut === undefined) {
-      serie.push(partie);
-      continue;
-    }
-    const fin = Date.parse(partie.fin ?? partie.debut);
-    if (debutDeLaSuivante !== undefined && debutDeLaSuivante - fin > PAUSE_ENTRE_SERIES_MS) break;
-    serie.push(partie);
-    debutDeLaSuivante = Date.parse(partie.debut);
-  }
-  return serie;
-}
-
 /** @param {readonly PartieSuivie[]} parties */
 function bilan(parties) {
   const envoyees = parties.filter((partie) => partie.statut === "envoyee" || partie.statut === "deja");
@@ -413,11 +388,12 @@ function bilan(parties) {
 }
 
 /**
- * Frise, bilan, plage horaire et bouton de recuperation, pour la derniere serie.
- * @param {readonly PartieSuivie[]} parties
+ * Frise, bilan, plage horaire et bouton de recuperation, pour la derniere
+ * serie (calculee par le processus principal, entiere quelle que soit la
+ * longueur de la liste).
+ * @param {readonly PartieSuivie[]} serie
  */
-function afficheLeResume(parties) {
-  const serie = derniereSerie(parties);
+function afficheLeResume(serie) {
   elements.envoisBilan.textContent = bilan(serie);
 
   // La plus recente en tete : de la plus ancienne a la fin de la plus recente.
@@ -489,23 +465,14 @@ function texteDeLaSynchro(synchro) {
   return "";
 }
 
-/** Montre le bloc s'il a quelque chose a dire. */
-function decideDeLAffichage() {
-  const veilleActive = veilleConnue !== undefined && veilleConnue.indisponible !== true && veilleConnue.statut !== "arretee";
-  const parties = historiqueConnu?.total ?? 0;
-  elements.envois.hidden = !veilleActive && parties === 0;
-}
-
 /**
  * Le statut de la veille, en tete du bloc.
  * @param {EtatDeVeille} etat
  */
 export function afficheLaVeilleDesEnvois(etat) {
-  veilleConnue = etat;
   elements.envoisStatut.textContent =
     etat.indisponible === true ? "" : etat.statut === "arretee" ? "veille arrêtée" : "● veille en cours";
   elements.envoisStatut.classList.toggle("envois__statut--actif", etat.statut !== "arretee");
-  decideDeLAffichage();
 }
 
 /**
@@ -514,9 +481,8 @@ export function afficheLaVeilleDesEnvois(etat) {
  */
 function afficheLHistorique(etat) {
   historiqueConnu = etat;
-  decideDeLAffichage();
 
-  const { parties, total, synchro } = etat;
+  const { parties, total, serie, synchro } = etat;
   partiesCourantes = parties;
   elements.envoisSynchro.textContent = texteDeLaSynchro(synchro);
   elements.envoisSynchro.classList.toggle("envois__synchro--erreur", synchro.erreur !== undefined);
@@ -535,10 +501,10 @@ function afficheLHistorique(etat) {
     return;
   }
 
-  const resume = JSON.stringify(parties);
+  const resume = JSON.stringify([parties, serie]);
   if (resume === resumeAffiche) return;
   resumeAffiche = resume;
-  afficheLeResume(parties);
+  afficheLeResume(serie);
 
   // Nombre de parties par jour, pour les en-tetes.
   /** @type {Map<string, number>} */
@@ -586,6 +552,7 @@ function afficheLHistorique(etat) {
       if (reference !== undefined && debut > reference) {
         const li = ligne.li;
         li.classList.add("envoi--nouvelle");
+        signaleUneNouvellePartie();
         setTimeout(() => li.classList.remove("envoi--nouvelle"), DUREE_NOUVELLE_MS);
       }
     }
@@ -651,7 +618,7 @@ elements.envoisListe.addEventListener("click", (evenement) => {
 });
 
 elements.boutonEnvoisPlus.addEventListener("click", () => {
-  limite += PAR_PAGE;
+  limite += parPage;
   relisLHistorique();
 });
 
@@ -661,7 +628,15 @@ elements.boutonEnvoisRelire.addEventListener("click", () => {
 });
 
 api.onHistoriqueProgress(relisLHistorique);
-relisLHistorique();
+// Le reglage d'abord, pour ne pas montrer 30 parties avant d'en montrer 10.
+void api
+  .readSettings()
+  .then(({ actifs }) => {
+    parPage = actifs.partiesAffichees;
+    limite = parPage;
+  })
+  .catch(() => {})
+  .finally(relisLHistorique);
 // Au retour sur la fenetre : le cron a pu envoyer des matchs entre-temps. Le
 // processus principal espace ces relectures (5 minutes au moins).
 window.addEventListener("focus", () => void api.historiqueSynchronise().catch(() => {}));
@@ -671,12 +646,13 @@ window.addEventListener("focus", () => void api.historiqueSynchronise().catch(()
  * premiere partie a la fin de sa derniere, a une minute pres.
  */
 elements.boutonEnvoisRecuperer.addEventListener("click", () => {
-  const parties = partiesARecuperer(derniereSerie(partiesCourantes));
+  const parties = partiesARecuperer(historiqueConnu?.serie ?? []);
   const debuts = parties.map((partie) => Date.parse(/** @type {string} */ (partie.debut)));
   const fins = parties.map((partie) => Date.parse(partie.fin ?? /** @type {string} */ (partie.debut)));
   if (debuts.length === 0) return;
 
   cacheLesBandeaux();
+  montreLOnglet("session");
   elements.debut.value = versChampDate(new Date(Math.min(...debuts) - MARGE_MS));
   elements.fin.value = versChampDate(new Date(Math.min(Math.max(...fins) + MARGE_MS, Date.now())));
   elements.formulaire.scrollIntoView({ behavior: "smooth", block: "start" });

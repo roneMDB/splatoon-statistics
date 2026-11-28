@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ouvreLHistorique } from "../src/historique.ts";
+import { derniereSerie, ouvreLHistorique, type PartieDeLHistorique } from "../src/historique.ts";
 import type { StatinkBattle } from "../src/statink/types.ts";
 import type { PartieDuPilote } from "../src/veille.ts";
 
@@ -45,7 +45,7 @@ describe("historique", () => {
     const historique = ouvre();
     expect(historique.enregistreDeLaVeille(DU_PILOTE)).toBe(true);
     expect(historique.enregistreDeLaVeille({ nature: "battle", id: DU_PILOTE.id, statut: "envoyee", url: URL_A })).toBe(true);
-    expect(historique.liste(10)).toEqual({
+    expect(historique.liste(10)).toMatchObject({
       total: 1,
       parties: [
         {
@@ -137,5 +137,43 @@ describe("historique", () => {
     historique.enregistreDeLaVeille({ ...DU_PILOTE, statut: "envoyee", url: URL_A });
     expect(historique.match(URL_A)).toBeUndefined();
     expect(historique.match("https://example.com/")).toBeUndefined();
+  });
+
+  test("la serie est entiere meme si la liste est bornee", () => {
+    const historique = ouvre();
+    // Trois parties a 10 min d'ecart, puis une veille de deux heures avant.
+    for (const [i, debut] of [0, 600, 1200, 1800].entries()) {
+      historique.enregistreDeLaVeille({ ...DU_PILOTE, id: `u-${i}`, debut: 10_000 + debut + (i === 0 ? -7200 : 0), fin: undefined, statut: "envoyee" });
+    }
+    const page = historique.liste(1);
+    expect(page.parties).toHaveLength(1);
+    expect(page.serie.map((partie) => partie.id)).toEqual(["u-3", "u-2", "u-1"]);
+  });
+});
+
+describe("derniereSerie", () => {
+  const partie = (id: string, debut?: string, fin?: string): PartieDeLHistorique => ({
+    nature: "battle",
+    id,
+    statut: "envoyee",
+    source: "veille",
+    ...(debut === undefined ? {} : { debut }),
+    ...(fin === undefined ? {} : { fin }),
+  });
+
+  test("s'arrete a la premiere pause de plus de 30 minutes, comptee de la fin a la reprise", () => {
+    expect(
+      derniereSerie([
+        partie("annonce"),
+        partie("c", "2026-11-27T22:40:00Z"),
+        // Fin a 22:10, reprise a 22:40 : 30 minutes pile, la serie continue.
+        partie("b", "2026-11-27T22:05:00Z", "2026-11-27T22:10:00Z"),
+        partie("a", "2026-11-27T21:00:00Z", "2026-11-27T21:05:00Z"),
+      ]).map((p) => p.id),
+    ).toEqual(["annonce", "c", "b"]);
+  });
+
+  test("vide sans partie", () => {
+    expect(derniereSerie([])).toEqual([]);
   });
 });

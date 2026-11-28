@@ -194,6 +194,7 @@ function remplisLesReglages(reglages) {
   elements.reglageVeilleDistribution.value = reglages.veille.distribution;
   elements.reglageVeilleAuDemarrage.checked = reglages.veille.auDemarrage;
   elements.reglageNavigateur.value = reglages.navigateur;
+  elements.reglagePartiesAffichees.value = String(reglages.partiesAffichees);
   for (const champ of elements.reglagesSeuils.querySelectorAll("input")) {
     const { cle = "", unite = "" } = champ.dataset;
     champ.value = String(versLEcran(parCle(reglages.seuils)[cle] ?? Number.NaN, unite));
@@ -243,6 +244,7 @@ function lisLesReglages() {
       auDemarrage: elements.reglageVeilleAuDemarrage.checked,
     },
     navigateur: elements.reglageNavigateur.value,
+    partiesAffichees: elements.reglagePartiesAffichees.valueAsNumber,
   };
 }
 

@@ -52,8 +52,9 @@ La veille part seule à l'ouverture de l'application (réglage « Lancer la veil
 de la colonne des sessions, la relance. Elle lance `s3s-sync -r -M 60` dans WSL :
 vos parties partent sur stat.ink au fil de la session, sans terminal ouvert.
 Sous le bouton, l'application dit où en est la veille (rattrapage, attente avec le décompte avant la prochaine vérification,
-rafraîchissement des jetons) et en fait le bilan. À droite, au-dessus du formulaire,
-**Parties envoyées** liste les parties jour par jour : heure, mode, stage, résultat,
+rafraîchissement des jetons) et en fait le bilan. À droite, deux onglets :
+**Nouvelle session** (le formulaire de récupération) et **Parties envoyées**, qui
+liste les parties jour par jour : heure, mode, stage, résultat,
 puis « envoyée ✓ » avec un lien vers stat.ink, ou « échec de l'envoi » (la réponse de
 stat.ink au survol). Une ligne se déplie sur les statistiques des huit joueurs. En
 tête, la dernière série (parties séparées de moins de 30 minutes) : bilan, frise,
@@ -67,7 +68,8 @@ l'`uuid` du match : ce que la veille envoie, échecs compris, et les 100 dernier
 matchs du compte relus sur stat.ink — au démarrage, au retour sur la fenêtre (au
 plus toutes les 5 minutes) ou par **Relire stat.ink**. Les envois du cron y
 apparaissent donc aussi, sauf les Salmon Run. Le match complet y est gardé : une
-ligne déjà relue se déplie sans réseau. SQLite vient de Node (`node:sqlite`),
+ligne déjà relue se déplie sans réseau. Le nombre de parties montrées d'abord, puis
+ajoutées par **Voir plus**, est le réglage « Parties affichées » (30 par défaut). SQLite vient de Node (`node:sqlite`),
 sans module natif ; supprimer le fichier vide simplement l'historique, qui se
 remplit de nouveau à la relecture suivante.
 
@@ -629,6 +631,7 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/renderer/compteRendu.js` | Compte rendu et planche |
 | `src/electron/renderer/reglages.js` | Écran des réglages |
 | `src/electron/renderer/veille.js` | Bouton et suivi de la veille s3s |
+| `src/electron/renderer/onglets.js` | Onglets « Nouvelle session » et « Parties envoyées », le choisi retenu |
 | `src/electron/renderer/envois.js` | Parties envoyées (l'historique), jour par jour, dépliables sur leurs statistiques |
 | `src/electron/renderer/markdown.js` | Rendu de l'aperçu. Moitié pure testée, DOM sans `innerHTML` |
 

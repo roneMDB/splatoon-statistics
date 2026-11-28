@@ -124,7 +124,8 @@
       </section>
 
       <section class="recuperation" aria-labelledby="titre-recuperation">
-        <h2 id="titre-recuperation">Nouvelle récupération</h2>
+        <!-- Cache dans la vue principale, ou les onglets en tiennent lieu (voir etat.js). -->
+        <h2 id="titre-recuperation" hidden>Nouvelle récupération</h2>
 
         <div id="vue-reglages" hidden>
           <p class="reglages__intro">
@@ -284,6 +285,14 @@
                   Utile sous Windows seulement. Vide : celle que <code>wsl.exe</code> ouvre par défaut.
                 </p>
               </div>
+              <div class="champ">
+                <label for="reglage-parties-affichees">Parties affichées</label>
+                <input type="number" id="reglage-parties-affichees" min="5" max="200" step="1" />
+                <p class="reglages__aide">
+                  Nombre de parties montrées d'abord dans « Parties envoyées », puis ajoutées à
+                  chaque « Voir plus ». De 5 à 200.
+                </p>
+              </div>
             </fieldset>
 
             <fieldset class="reglages__groupe">
@@ -328,14 +337,23 @@
         </div>
 
         <div id="vue-formulaire">
+          <!-- Remplacent le titre de la section dans cette vue (voir onglets.js). -->
+          <div class="onglets-principaux" role="tablist" aria-label="Vue principale" id="onglets">
+            <button type="button" role="tab" class="onglet-principal" id="onglet-session" aria-controls="panneau-session">
+              Nouvelle session
+            </button>
+            <button type="button" role="tab" class="onglet-principal" id="onglet-envois" aria-controls="envois">
+              Parties envoyées<span class="onglet-principal__pastille" id="onglet-envois-pastille" title="Nouvelle partie" hidden></span>
+            </button>
+          </div>
+
           <!--
-            Les parties que la veille a envoyees a stat.ink, la plus recente en
-            tete. Une partie de match se deplie sur ses statistiques, lues sur
-            stat.ink au premier depliage. Cache tant que la veille n'a rien vu.
+            Les parties envoyees a stat.ink (l'historique), jour par jour, la
+            plus recente en tete. Une partie de match se deplie sur ses
+            statistiques.
           -->
-          <section class="envois" id="envois" aria-labelledby="envois-titre" hidden>
+          <section class="envois" id="envois" role="tabpanel" aria-labelledby="onglet-envois" hidden>
             <header class="envois__entete">
-              <h3 id="envois-titre">Parties envoyées</h3>
               <span class="envois__statut" id="envois-statut"></span>
             </header>
             <p class="envois__bilan">
@@ -354,6 +372,7 @@
             </p>
           </section>
 
+          <div id="panneau-session" role="tabpanel" aria-labelledby="onglet-session">
           <form class="formulaire" id="formulaire" novalidate>
             <div class="champ">
               <label for="champ-nom">Nom de la session</label>
@@ -444,6 +463,7 @@
 
             <button type="submit" id="bouton-previsualiser">Prévisualiser</button>
           </form>
+          </div>
         </div>
 
         <div id="vue-apercu" hidden>

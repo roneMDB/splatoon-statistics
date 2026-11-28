@@ -55,4 +55,6 @@ export function montreLaVue(nom) {
   elements.vueManche.hidden = nom !== "manche";
   elements.vueReglages.hidden = nom !== "reglages";
   elements.titreRecuperation.textContent = nom === "reglages" ? "Réglages" : TITRE_RECUPERATION;
+  // Dans la vue principale, les onglets tiennent lieu de titre.
+  elements.titreRecuperation.hidden = nom === "formulaire";
 }

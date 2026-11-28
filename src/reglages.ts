@@ -90,7 +90,16 @@ export type Reglages = {
    * est traduit vers `/mnt/c/...` a l'ouverture (voir `src/lienExterne.ts`).
    */
   navigateur: string;
+  /**
+   * Parties de l'historique montrees d'abord dans « Parties envoyées », puis
+   * ajoutees a chaque « Voir plus ». Entier de `PARTIES_AFFICHEES_MIN` a
+   * `PARTIES_AFFICHEES_MAX`.
+   */
+  partiesAffichees: number;
 };
+
+export const PARTIES_AFFICHEES_MIN = 5;
+export const PARTIES_AFFICHEES_MAX = 200;
 
 export const REGLAGES_PAR_DEFAUT: Reglages = {
   utilisateur: "Gloup",
@@ -121,6 +130,7 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   sauvegarde: { automatique: true, dossier: "" },
   veille: { commande: "s3s-sync -r -M 60", distribution: "", auDemarrage: true },
   navigateur: "",
+  partiesAffichees: 30,
 };
 
 /**
@@ -361,6 +371,21 @@ export function valideLesReglages(brut: unknown, source = "settings.json"): Regl
     // L'explorateur Windows copie un chemin entre guillemets (« Copier en tant
     // que chemin ») : on les retire plutot que de refuser ce qu'il produit.
     reglages.navigateur = brut.navigateur.trim().replace(/^"(.*)"$/, "$1").trim();
+  }
+
+  if (brut.partiesAffichees !== undefined) {
+    const valeur = brut.partiesAffichees;
+    if (
+      typeof valeur !== "number" ||
+      !Number.isInteger(valeur) ||
+      valeur < PARTIES_AFFICHEES_MIN ||
+      valeur > PARTIES_AFFICHEES_MAX
+    ) {
+      throw new Error(
+        `${source}, "partiesAffichees" : entier de ${PARTIES_AFFICHEES_MIN} a ${PARTIES_AFFICHEES_MAX} attendu.`,
+      );
+    }
+    reglages.partiesAffichees = valeur;
   }
 
   if (brut.objectifsParArme !== undefined) {

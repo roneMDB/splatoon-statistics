@@ -261,6 +261,18 @@ describe("veille", () => {
   });
 });
 
+describe("partiesAffichees", () => {
+  test("30 par defaut, et seulement ecrit s'il change", () => {
+    expect(valideLesReglages({}).partiesAffichees).toBe(30);
+    expect(ecartAuxDefauts(valideLesReglages({ partiesAffichees: 30 }))).toEqual({});
+    expect(ecartAuxDefauts(valideLesReglages({ partiesAffichees: 10 }))).toEqual({ partiesAffichees: 10 });
+  });
+
+  test.each([4, 201, 12.5, "10", null])("refuse %s", (valeur) => {
+    expect(() => valideLesReglages({ partiesAffichees: valeur })).toThrow(/"partiesAffichees" : entier de 5 a 200 attendu/);
+  });
+});
+
 describe("navigateur", () => {
   test("vide par defaut : le navigateur du systeme", () => {
     expect(valideLesReglages({}).navigateur).toBe("");

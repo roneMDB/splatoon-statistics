@@ -746,11 +746,64 @@ button:disabled {
 
 /* --- Parties envoyees par la veille --- */
 
+/*
+ * Onglets de la vue principale : l'actif a l'allure des titres (etiquette
+ * penchee pleine), l'autre n'en garde que le contour.
+ */
+.onglets-principaux {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.onglet-principal {
+  position: relative;
+  padding: 3px 14px 1px;
+  border: 2px solid var(--trait);
+  border-radius: 0;
+  background: transparent;
+  color: var(--texte-doux);
+  font-family: var(--titre);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  transform: skewX(-10deg);
+  cursor: pointer;
+}
+
+/* Les boutons basculent au survol : l'onglet garde son inclinaison. */
+.onglet-principal:hover:not(:disabled),
+.onglet-principal:active:not(:disabled) {
+  transform: skewX(-10deg);
+}
+
+.onglet-principal:hover:not([aria-selected="true"]) {
+  color: var(--texte);
+  border-color: var(--accent);
+}
+
+.onglet-principal[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--texte-sombre);
+}
+
+/* Une partie est arrivee pendant qu'on regardait l'autre onglet. */
+.onglet-principal__pastille {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--defaite);
+}
+
 .envois {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 760px;
   margin: 0 0 26px;
   padding: 14px 16px 16px;
   border: 2px solid var(--trait);
@@ -878,10 +931,14 @@ button:disabled {
   background: rgba(242, 243, 250, 0.04);
 }
 
-/* Le bouton de depliage a l'allure d'une ligne de tableau, pas d'un bouton. */
+/*
+ * Le bouton de depliage a l'allure d'une ligne de tableau, pas d'un bouton.
+ * Le libelle est plafonne : sur une fenetre large, le resultat reste pres du
+ * stage au lieu de partir a l'autre bout de la ligne.
+ */
 .envoi__deplier {
   display: grid;
-  grid-template-columns: 1.2em 3.2em minmax(0, 1fr) 6em 9.5em;
+  grid-template-columns: 1.2em 3.2em minmax(0, 26em) 6em 9.5em;
   align-items: center;
   gap: 8px;
   min-width: 0;

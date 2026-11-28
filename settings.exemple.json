@@ -42,5 +42,6 @@
     "distribution": "",
     "auDemarrage": true
   },
-  "navigateur": ""
+  "navigateur": "",
+  "partiesAffichees": 30
 }

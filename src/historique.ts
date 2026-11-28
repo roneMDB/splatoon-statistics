@@ -40,7 +40,39 @@ export type PageDHistorique = {
   parties: PartieDeLHistorique[];
   /** Nombre de parties dans la base. */
   total: number;
+  /**
+   * La derniere serie, entiere quel que soit `limite` (voir `derniereSerie`),
+   * la plus recente d'abord.
+   */
+  serie: PartieDeLHistorique[];
 };
+
+/** Au-dela de cet ecart entre deux parties, la serie est finie. */
+export const PAUSE_ENTRE_SERIES_MS = 30 * 60 * 1000;
+
+/** Parties lues au plus pour trouver la derniere serie. */
+const SERIE_MAX = 200;
+
+/**
+ * La derniere serie : les parties les plus recentes, tant que deux parties
+ * voisines ne sont pas separees de plus de `PAUSE_ENTRE_SERIES_MS`. Une partie
+ * sans heure (annonce en cours) en fait partie.
+ */
+export function derniereSerie(parties: readonly PartieDeLHistorique[]): PartieDeLHistorique[] {
+  const serie: PartieDeLHistorique[] = [];
+  let debutDeLaSuivante: number | undefined;
+  for (const partie of parties) {
+    if (partie.debut === undefined) {
+      serie.push(partie);
+      continue;
+    }
+    const fin = Date.parse(partie.fin ?? partie.debut);
+    if (debutDeLaSuivante !== undefined && debutDeLaSuivante - fin > PAUSE_ENTRE_SERIES_MS) break;
+    serie.push(partie);
+    debutDeLaSuivante = Date.parse(partie.debut);
+  }
+  return serie;
+}
 
 export type Historique = {
   /** Enregistre un evenement `partie` du pilote. Sans `id`, rien n'est garde. */
@@ -249,9 +281,9 @@ export function ouvreLHistorique(chemin: string, horloge: () => number = Date.no
 
   function liste(limite: number): PageDHistorique {
     const borne = Number.isInteger(limite) && limite > 0 ? limite : 50;
-    const lignes = plusRecentes.all({ limite: borne }) as unknown as Ligne[];
+    const lues = (plusRecentes.all({ limite: Math.max(borne, SERIE_MAX) }) as unknown as Ligne[]).map(versLaFenetre);
     const { total } = compte.get() as { total: number };
-    return { parties: lignes.map(versLaFenetre), total };
+    return { parties: lues.slice(0, borne), total, serie: derniereSerie(lues) };
   }
 
   function match(url: string): StatinkBattle | undefined {
