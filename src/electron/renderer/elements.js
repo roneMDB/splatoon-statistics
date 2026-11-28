@@ -131,6 +131,9 @@ export const elements = {
   envoisFrise: /** @type {HTMLOListElement} */ (document.getElementById("envois-frise")),
   envoisListe: /** @type {HTMLOListElement} */ (document.getElementById("envois-liste")),
   boutonEnvoisRecuperer: /** @type {HTMLButtonElement} */ (document.getElementById("bouton-envois-recuperer")),
+  boutonEnvoisPlus: /** @type {HTMLButtonElement} */ (document.getElementById("bouton-envois-plus")),
+  boutonEnvoisRelire: /** @type {HTMLButtonElement} */ (document.getElementById("bouton-envois-relire")),
+  envoisSynchro: /** @type {HTMLElement} */ (document.getElementById("envois-synchro")),
   veilleJournal: /** @type {HTMLElement} */ (document.getElementById("veille-journal")),
 };
 

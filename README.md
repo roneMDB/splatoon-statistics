@@ -53,11 +53,23 @@ de la colonne des sessions, la relance. Elle lance `s3s-sync -r -M 60` dans WSL 
 vos parties partent sur stat.ink au fil de la session, sans terminal ouvert.
 Sous le bouton, l'application dit où en est la veille (rattrapage, attente avec le décompte avant la prochaine vérification,
 rafraîchissement des jetons) et en fait le bilan. À droite, au-dessus du formulaire,
-**Parties envoyées** liste chaque partie : heure, mode, stage, résultat, puis
-« envoyée ✓ » avec un lien vers stat.ink, ou « échec de l'envoi » (la réponse de
-stat.ink au survol). Une ligne se déplie sur les statistiques des huit joueurs, lues
-sur stat.ink ; « Récupérer ces parties » remplit la fenêtre du formulaire.
+**Parties envoyées** liste les parties jour par jour : heure, mode, stage, résultat,
+puis « envoyée ✓ » avec un lien vers stat.ink, ou « échec de l'envoi » (la réponse de
+stat.ink au survol). Une ligne se déplie sur les statistiques des huit joueurs. En
+tête, la dernière série (parties séparées de moins de 30 minutes) : bilan, frise,
+et « Récupérer ces parties », qui remplit la fenêtre du formulaire.
 Un journal dépliable montre la sortie brute.
+
+La liste survit au redémarrage : elle est gardée dans une base SQLite,
+`historique.sqlite`, dans le dossier de données de l'application
+(`%APPDATA%\Splatoon Statistics` sous Windows). Deux sources s'y rejoignent par
+l'`uuid` du match : ce que la veille envoie, échecs compris, et les 100 derniers
+matchs du compte relus sur stat.ink — au démarrage, au retour sur la fenêtre (au
+plus toutes les 5 minutes) ou par **Relire stat.ink**. Les envois du cron y
+apparaissent donc aussi, sauf les Salmon Run. Le match complet y est gardé : une
+ligne déjà relue se déplie sans réseau. SQLite vient de Node (`node:sqlite`),
+sans module natif ; supprimer le fichier vide simplement l'historique, qui se
+remplit de nouveau à la relecture suivante.
 
 #### Le pilote de s3s
 
@@ -584,6 +596,7 @@ structure, types et valeurs dont le code dépend.
 | `src/battleDetail.ts` | Détail d'une manche, à la demande |
 | `src/lienExterne.ts` | Ce qu'on accepte d'ouvrir, et si la machine sait le faire |
 | `src/veille.ts` | Veille s3s : commandes de lancement et d'arrêt, lecture des événements du pilote |
+| `src/historique.ts` | Historique des parties envoyées : base SQLite (`node:sqlite`), fusion veille + stat.ink par `uuid` |
 | `outils/s3s_pilote.py` | Pilote de s3s : événements JSON pour la veille, vérification immédiate |
 | `src/wsl.ts` | Détection de WSL et conversion de chemin, pures et testables |
 | `src/revelePlanche.ts` | Si `explorer.exe` est atteignable, pour révéler la planche sous WSL |
@@ -603,6 +616,7 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/sessionFetchHandler.ts` | Récupération pilotée par le formulaire, sans Electron |
 | `src/electron/plancheHandler.ts` | Fabrique la planche : capture injectée, testable sans Chromium. Reprise jusqu'à 5 fois |
 | `src/electron/veilleHandler.ts` | Fait tourner la veille s3s : un processus, lancé et arrêté à la demande |
+| `src/electron/historiqueHandler.ts` | Historique des parties : la veille y entre, stat.ink y est relu, le détail y est pris |
 | `src/electron/planchePhotographe.ts` | Capture Electron réelle : fenêtre hors écran, presse-papier |
 | `src/electron/renderer/` | La fenêtre : HTML, CSS, JavaScript simple, non transpilé mais vérifié |
 | `src/electron/renderer/renderer.js` | Point d'entrée : charge les modules, habille la fenêtre, remplit les listes |
@@ -615,7 +629,7 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/renderer/compteRendu.js` | Compte rendu et planche |
 | `src/electron/renderer/reglages.js` | Écran des réglages |
 | `src/electron/renderer/veille.js` | Bouton et suivi de la veille s3s |
-| `src/electron/renderer/envois.js` | Parties envoyées par la veille, dépliables sur leurs statistiques |
+| `src/electron/renderer/envois.js` | Parties envoyées (l'historique), jour par jour, dépliables sur leurs statistiques |
 | `src/electron/renderer/markdown.js` | Rendu de l'aperçu. Moitié pure testée, DOM sans `innerHTML` |
 
 Le noyau ignore laquelle des deux façades l'appelle. Les modules `src/electron/`

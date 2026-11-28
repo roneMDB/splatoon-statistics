@@ -60,6 +60,9 @@ const FONCTIONS = [
   ["emulateurEteint", "emulateurEteint"],
   ["onFetchProgress", "fetchProgress"],
   ["onVeilleProgress", "veilleProgress"],
+  ["historiqueListe", "historiqueListe"],
+  ["historiqueSynchronise", "historiqueSynchronise"],
+  ["onHistoriqueProgress", "historiqueProgress"],
   ["onEmulateurProgress", "emulateurProgress"],
 ] as const satisfies ReadonlyArray<readonly [string, keyof typeof IPC]>;
 
@@ -209,6 +212,7 @@ describe("main.ts cable un gestionnaire pour chaque canal", () => {
       if (
         cle === IPC.fetchProgress ||
         cle === IPC.veilleProgress ||
+        cle === IPC.historiqueProgress ||
         cle === IPC.emulateurProgress
       ) continue;
       expect(

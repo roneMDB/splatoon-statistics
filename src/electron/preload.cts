@@ -50,6 +50,9 @@ const CANAUX = {
   veilleForce: "veille:force",
   veilleProgress: "veille:progress",
   veilleCapture: "veille:capture",
+  historiqueListe: "historique:liste",
+  historiqueSynchronise: "historique:synchronise",
+  historiqueProgress: "historique:progress",
   emulateurEtat: "emulateur:etat",
   emulateurOuvre: "emulateur:ouvre",
   emulateurEteint: "emulateur:eteint",
@@ -128,6 +131,19 @@ contextBridge.exposeInMainWorld("splatoonApi", {
     ipcRenderer.on(CANAUX.veilleProgress, handler);
     return () => {
       ipcRenderer.removeListener(CANAUX.veilleProgress, handler);
+    };
+  },
+
+  historiqueListe: (limite: number) => ipcRenderer.invoke(CANAUX.historiqueListe, limite),
+
+  historiqueSynchronise: (force?: boolean) => ipcRenderer.invoke(CANAUX.historiqueSynchronise, force === true),
+
+  /** Abonnement durable : la fenetre relit sa liste a chaque changement. */
+  onHistoriqueProgress: (listener: () => void) => {
+    const handler = () => listener();
+    ipcRenderer.on(CANAUX.historiqueProgress, handler);
+    return () => {
+      ipcRenderer.removeListener(CANAUX.historiqueProgress, handler);
     };
   },
 

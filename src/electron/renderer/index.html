@@ -344,8 +344,14 @@
             </p>
             <!-- La serie d'un coup d'oeil, dans l'ordre ou elle a ete jouee. -->
             <ol class="envois__frise" id="envois-frise" aria-hidden="true"></ol>
-            <ol class="envois__liste" id="envois-liste"></ol>
             <button type="button" class="bouton--discret envois__recuperer" id="bouton-envois-recuperer" hidden></button>
+            <!-- Les parties gardees, jour par jour, la plus recente en tete. -->
+            <ol class="envois__liste" id="envois-liste"></ol>
+            <p class="envois__pied">
+              <button type="button" class="bouton--discret" id="bouton-envois-plus" hidden>Voir plus</button>
+              <span class="envois__synchro" id="envois-synchro" role="status"></span>
+              <button type="button" class="bouton--discret" id="bouton-envois-relire" title="Relire les 100 derniers matchs du compte sur stat.ink">Relire stat.ink</button>
+            </p>
           </section>
 
           <form class="formulaire" id="formulaire" novalidate>

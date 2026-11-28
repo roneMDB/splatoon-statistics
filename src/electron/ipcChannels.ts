@@ -83,6 +83,12 @@ export const IPC = {
   veilleProgress: "veille:progress",
   /** Capture de l'emulateur laissee par STU, en URL `data:`. */
   veilleCapture: "veille:capture",
+  /** Les dernieres parties envoyees, de la base, et ou en est la relecture de stat.ink. */
+  historiqueListe: "historique:liste",
+  /** Relit les derniers matchs du compte sur stat.ink (au plus toutes les 5 min, sauf force). */
+  historiqueSynchronise: "historique:synchronise",
+  /** L'historique a change : la fenetre relit sa liste. */
+  historiqueProgress: "historique:progress",
   /** Etat de l'emulateur Android de STU, relu a la demande, avec le bouton a afficher. */
   emulateurEtat: "emulateur:etat",
   /** Ouvre l'emulateur avec sa fenetre, pour se reconnecter a la Nintendo Switch App. */
@@ -272,6 +278,11 @@ export type SplatoonApi = {
   veilleCapture: (chemin: string) => Promise<string | undefined>;
   /** Renvoie la fonction de desabonnement. */
   onVeilleProgress: (listener: (etat: import("../veille.ts").EtatDeVeille) => void) => () => void;
+  historiqueListe: (limite: number) => Promise<import("./historiqueHandler.ts").EtatDeLHistorique>;
+  /** Rend la main une fois la relecture finie (ou sautee). */
+  historiqueSynchronise: (force?: boolean) => Promise<void>;
+  /** Renvoie la fonction de desabonnement. */
+  onHistoriqueProgress: (listener: () => void) => () => void;
   emulateurEtat: () => Promise<import("./emulateurHandler.ts").EtatAffiche>;
   /** Rend la main une fois l'emulateur allume, ou l'echec constate. */
   emulateurOuvre: () => Promise<import("./emulateurHandler.ts").EtatAffiche>;

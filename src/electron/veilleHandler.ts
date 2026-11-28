@@ -15,6 +15,8 @@ import {
   creeLeDecoupeur,
   etatAuDemarrage,
   etatInitial,
+  lisLigne,
+  nettoieLaLigne,
   scriptDArret,
   scriptDeCapture,
   scriptDeLancement,
@@ -22,6 +24,7 @@ import {
   scriptDeVerification,
   peutVerifierMaintenant,
   type EtatDeVeille,
+  type PartieDuPilote,
   type ReglageDeVeille,
 } from "../veille.ts";
 
@@ -69,8 +72,19 @@ export function creeLaVeille(dependances: {
   reglage: ReglageDeVeille;
   /** Appele a chaque changement d'etat, decompte compris (une fois par seconde). */
   onChange: (etat: EtatDeVeille) => void;
+  /** Appele a chaque evenement `partie` du pilote (annonce, puis issue de l'envoi). */
+  onPartie?: (partie: PartieDuPilote) => void;
 }): Veille {
-  const { lance, plateforme, reglage, onChange } = dependances;
+  const { lance, plateforme, reglage, onChange, onPartie } = dependances;
+
+  /** Applique une ligne a l'etat, et transmet ses parties. */
+  const applique = (courant: EtatDeVeille, ligne: string): EtatDeVeille => {
+    if (onPartie !== undefined) {
+      const evenement = lisLigne(nettoieLaLigne(ligne));
+      if (evenement.type === "partie") onPartie(evenement.partie);
+    }
+    return appliqueLaLigne(courant, ligne);
+  };
   const disponible = commandeSysteme(plateforme, "", reglage) !== undefined;
 
   let etat: EtatDeVeille = disponible ? etatInitial() : { ...etatInitial(), indisponible: true };
@@ -120,12 +134,12 @@ export function creeLaVeille(dependances: {
       flux.setEncoding("utf8");
       flux.on("data", (morceau: string) => {
         let suivant = etat;
-        for (const ligne of decoupeur.pousse(morceau)) suivant = appliqueLaLigne(suivant, ligne);
+        for (const ligne of decoupeur.pousse(morceau)) suivant = applique(suivant, ligne);
         if (suivant !== etat) change(suivant);
       });
       flux.on("end", () => {
         let suivant = etat;
-        for (const ligne of decoupeur.vide()) suivant = appliqueLaLigne(suivant, ligne);
+        for (const ligne of decoupeur.vide()) suivant = applique(suivant, ligne);
         if (suivant !== etat) change(suivant);
       });
     }

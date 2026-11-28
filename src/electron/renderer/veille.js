@@ -9,7 +9,7 @@
  */
 
 import { api, elements, messageDe } from "./elements.js";
-import { afficheLesEnvois, oublieLesEnvoisVus, retiensLesEnvoisVus } from "./envois.js";
+import { afficheLaVeilleDesEnvois } from "./envois.js";
 
 /** @typedef {import("../../veille.ts").EtatDeVeille} EtatDeVeille */
 /** @typedef {import("../../veille.ts").PartieSuivie} PartieSuivie */
@@ -199,7 +199,7 @@ function affiche(etat) {
 
   elements.veilleBilan.textContent = bilan(etat.parties);
 
-  afficheLesEnvois(etat);
+  afficheLaVeilleDesEnvois(etat);
 
   // Le journal suit la fin tant qu'on n'est pas remonte le lire.
   const journal = elements.veilleJournal;
@@ -212,7 +212,6 @@ elements.boutonVeille.addEventListener("click", async () => {
   try {
     const { statut } = await api.veilleEtat();
     if (statut === "arretee") {
-      oublieLesEnvoisVus();
       affiche(await api.veilleStart());
     } else if (statut === "en-cours") {
       affiche(await api.veilleStop());
@@ -226,7 +225,6 @@ elements.boutonVeille.addEventListener("click", async () => {
 
 elements.boutonForcer.addEventListener("click", () => {
   elements.boutonForcer.disabled = true;
-  oublieLesEnvoisVus();
   void api
     .veilleForce()
     .then(affiche)
@@ -280,12 +278,8 @@ const relisLEmulateur = () => void api.emulateurEtat().then(afficheLEmulateur).c
 relisLEmulateur();
 window.addEventListener("focus", relisLEmulateur);
 api.onVeilleProgress(affiche);
-// Une veille lancee avant un rechargement de la fenetre tourne toujours :
-// ses parties deja vues ne sont pas « nouvelles ».
+// Une veille lancee avant un rechargement de la fenetre tourne toujours.
 api
   .veilleEtat()
-  .then((etat) => {
-    retiensLesEnvoisVus(etat.parties);
-    affiche(etat);
-  })
+  .then(affiche)
   .catch(() => {});

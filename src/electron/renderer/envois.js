@@ -1,17 +1,20 @@
 /**
- * Parties envoyees par la veille, dans la colonne de droite au-dessus du
- * formulaire : le bilan, la serie en frise, et une ligne par partie qui se
- * deplie sur les statistiques du match.
+ * Parties envoyees a stat.ink, dans la colonne de droite au-dessus du
+ * formulaire : la derniere serie (bilan, frise, recuperation), puis une ligne
+ * par partie, jour par jour, qui se deplie sur les statistiques du match.
  *
- * La veille sait de chaque partie ce que s3s envoie a stat.ink (heures,
- * regle, stage, resultat) et l'adresse obtenue. Les statistiques des joueurs
- * sont lues sur stat.ink au premier
- * depliage (canal `readStatinkBattle`), puis gardees : replier et redeplier
- * ne refait pas d'appel.
+ * La liste vient de l'historique (une base SQLite du processus principal,
+ * voir `src/historique.ts`) : elle survit au redemarrage, et comprend les
+ * matchs envoyes hors de l'application (le cron), relus sur stat.ink. Le
+ * processus principal previent a chaque changement ; la fenetre relit alors
+ * ses `limite` premieres parties.
  *
- * L'etat arrive chaque seconde pendant le decompte : la liste n'est pas
- * reconstruite, chaque ligne est mise a jour en place, pour qu'une ligne
- * depliee le reste quand une nouvelle partie arrive.
+ * Les statistiques des joueurs sont lues au premier depliage (canal
+ * `readStatinkBattle`, qui les prend dans la base quand il les a deja), puis
+ * gardees : replier et redeplier ne refait pas d'appel.
+ *
+ * La liste n'est pas reconstruite a chaque changement : chaque ligne est mise a
+ * jour en place, pour qu'une ligne depliee le reste quand une partie arrive.
  */
 
 import { api, bandeau, cacheLesBandeaux, elements, messageDe } from "./elements.js";
@@ -21,7 +24,8 @@ import { formateLHeure } from "./matchs.js";
 import { versChampDate } from "./recuperation.js";
 
 /** @typedef {import("../../veille.ts").EtatDeVeille} EtatDeVeille */
-/** @typedef {import("../../veille.ts").PartieSuivie} PartieSuivie */
+/** @typedef {import("../../historique.ts").PartieDeLHistorique} PartieSuivie */
+/** @typedef {import("../historiqueHandler.ts").EtatDeLHistorique} EtatDeLHistorique */
 /** @typedef {import("../../battleDetail.ts").BattleDetail} BattleDetail */
 /** @typedef {import("../../battleDetail.ts").JoueurDeManche} JoueurDeManche */
 
@@ -37,26 +41,50 @@ const DUREE_NOUVELLE_MS = 8000;
 /** Marge autour des parties pour la fenetre de recuperation : leurs heures sont exactes. */
 const MARGE_MS = 60 * 1000;
 
+/** Au-dela de cet ecart entre deux parties, la serie est finie. */
+const PAUSE_ENTRE_SERIES_MS = 30 * 60 * 1000;
+
+/** Parties montrees d'abord, puis ajoutees par « Voir plus ». */
+const PAR_PAGE = 30;
+
 /**
  * Une ligne affichee, et ce qu'elle montre : on ne la retouche que si la
  * partie a change (l'envoi qui aboutit, par exemple).
  * @typedef {{ li: HTMLLIElement; signature: string; url: string | undefined }} LigneDEnvoi
  */
 
-/** Rang de la partie -> sa ligne. */
-/** @type {Map<number, LigneDEnvoi>} */
+/** Uuid de la partie -> sa ligne. */
+/** @type {Map<string, LigneDEnvoi>} */
 const lignes = new Map();
 
 /** Adresse stat.ink -> lecture en cours ou faite. Survit a la ligne. */
 /** @type {Map<string, Promise<BattleDetail>>} */
 const details = new Map();
 
-/** Plus grand rang deja affiche : au-dela, la partie est nouvelle. */
-let dernierNumeroVu = 0;
+/**
+ * Debut de la plus recente partie deja montree (ms). Une partie plus recente
+ * est nouvelle ; une plus ancienne (« Voir plus », premiere relecture de
+ * stat.ink) ne l'est pas. `undefined` tant que la liste est vide.
+ * @type {number | undefined}
+ */
+let plusRecenteVue;
 
-/** Parties de la derniere mise a jour, la plus recente en tete. */
+/** Parties deja montrees, pour qu'une annonce devenue envoi ne clignote pas deux fois. */
+/** @type {Set<string>} */
+const idsVus = new Set();
+
+/** Parties de la derniere liste, la plus recente en tete. */
 /** @type {readonly PartieSuivie[]} */
 let partiesCourantes = [];
+
+/** Nombre de parties demandees a l'historique. */
+let limite = PAR_PAGE;
+
+/** Derniers etats connus, pour decider si le bloc se montre. */
+/** @type {EtatDeVeille | undefined} */
+let veilleConnue;
+/** @type {EtatDeLHistorique | undefined} */
+let historiqueConnu;
 
 /** Signature de la derniere frise, du bilan et du bouton, pour ne les refaire qu'a un changement. */
 let resumeAffiche = "";
@@ -88,8 +116,7 @@ function litLeDetail(url) {
 
 /** @param {PartieSuivie} partie */
 function signatureDe(partie) {
-  const { numero: _numero, ...reste } = partie;
-  return JSON.stringify(reste);
+  return JSON.stringify(partie);
 }
 
 /** « Défense de Zone · Pont Esturgeon », ou ce qu'on en sait. */
@@ -349,36 +376,61 @@ function partiesARecuperer(parties) {
     );
 }
 
+/**
+ * La derniere serie : les parties les plus recentes, tant que deux parties
+ * voisines ne sont pas separees de plus de `PAUSE_ENTRE_SERIES_MS`. Une partie
+ * sans heure (annonce en cours) en fait partie.
+ * @param {readonly PartieSuivie[]} parties la plus recente en tete
+ */
+export function derniereSerie(parties) {
+  /** @type {PartieSuivie[]} */
+  const serie = [];
+  /** @type {number | undefined} */
+  let debutDeLaSuivante;
+  for (const partie of parties) {
+    if (partie.debut === undefined) {
+      serie.push(partie);
+      continue;
+    }
+    const fin = Date.parse(partie.fin ?? partie.debut);
+    if (debutDeLaSuivante !== undefined && debutDeLaSuivante - fin > PAUSE_ENTRE_SERIES_MS) break;
+    serie.push(partie);
+    debutDeLaSuivante = Date.parse(partie.debut);
+  }
+  return serie;
+}
+
 /** @param {readonly PartieSuivie[]} parties */
 function bilan(parties) {
   const envoyees = parties.filter((partie) => partie.statut === "envoyee" || partie.statut === "deja");
   const victoires = envoyees.filter((partie) => partie.resultat === "Victory").length;
   const defaites = envoyees.filter((partie) => partie.resultat === "Defeat").length;
   const echecs = parties.filter((partie) => partie.statut === "echec").length;
-  const morceaux = [`${parties.length} partie${parties.length > 1 ? "s" : ""}`];
+  const morceaux = [`Dernière série : ${parties.length} partie${parties.length > 1 ? "s" : ""}`];
   if (victoires + defaites > 0) morceaux.push(`${victoires} V / ${defaites} D`);
   if (echecs > 0) morceaux.push(`${echecs} échec${echecs > 1 ? "s" : ""}`);
   return morceaux.join(" — ");
 }
 
 /**
- * Frise, bilan, plage horaire et bouton de recuperation.
+ * Frise, bilan, plage horaire et bouton de recuperation, pour la derniere serie.
  * @param {readonly PartieSuivie[]} parties
  */
 function afficheLeResume(parties) {
-  elements.envoisBilan.textContent = bilan(parties);
+  const serie = derniereSerie(parties);
+  elements.envoisBilan.textContent = bilan(serie);
 
   // La plus recente en tete : de la plus ancienne a la fin de la plus recente.
-  const datees = parties.filter((partie) => partie.debut !== undefined);
+  const datees = serie.filter((partie) => partie.debut !== undefined);
   const premiere = datees.at(-1)?.debut;
   const derniere = datees[0] === undefined ? undefined : datees[0].fin ?? datees[0].debut;
   elements.envoisPlage.textContent =
     premiere === undefined || derniere === undefined
       ? ""
-      : `${formateLHeure(premiere)} → ${formateLHeure(derniere)}`;
+      : `${jourDe(premiere)}, ${formateLHeure(premiere)} → ${formateLHeure(derniere)}`;
 
   elements.envoisFrise.replaceChildren(
-    ...[...parties].reverse().map((partie) => {
+    ...[...serie].reverse().map((partie) => {
       const pastille = document.createElement("li");
       pastille.className = "envois__pastille";
       if (partie.statut === "echec") pastille.classList.add("envois__pastille--echec");
@@ -388,22 +440,89 @@ function afficheLeResume(parties) {
     }),
   );
 
-  const nombre = partiesARecuperer(parties).length;
+  const nombre = partiesARecuperer(serie).length;
   elements.boutonEnvoisRecuperer.hidden = nombre === 0;
   elements.boutonEnvoisRecuperer.textContent =
     nombre === 1 ? "Récupérer cette partie →" : `Récupérer ces ${nombre} parties →`;
 }
 
+/** Clef de jour locale (AAAA-MM-JJ) d'une date ISO. */
+/** @param {string} iso */
+function clefDuJour(iso) {
+  const date = new Date(iso);
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+
 /**
- * Met le bloc a jour d'apres l'etat de la veille.
+ * « aujourd'hui », « hier », ou « mercredi 25 novembre ».
+ * @param {string} iso
+ */
+function jourDe(iso) {
+  const maintenant = new Date();
+  const hier = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() - 1);
+  if (clefDuJour(iso) === clefDuJour(maintenant.toISOString())) return "aujourd'hui";
+  if (clefDuJour(iso) === clefDuJour(hier.toISOString())) return "hier";
+  return new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+}
+
+/**
+ * L'en-tete d'un jour dans la liste, avec son nombre de parties s'il est connu.
+ * @param {string} iso
+ * @param {number | undefined} nombre
+ */
+function enteteDuJour(iso, nombre) {
+  const li = document.createElement("li");
+  li.className = "envois__jour";
+  const jour = jourDe(iso);
+  li.textContent =
+    `${jour.charAt(0).toUpperCase()}${jour.slice(1)}` +
+    (nombre === undefined ? "" : ` · ${nombre} partie${nombre > 1 ? "s" : ""}`);
+  return li;
+}
+
+/** Ou en est la relecture de stat.ink, en une ligne. */
+/** @param {EtatDeLHistorique["synchro"]} synchro */
+function texteDeLaSynchro(synchro) {
+  if (synchro.enCours) return "Relecture de stat.ink…";
+  if (synchro.erreur !== undefined) return `stat.ink injoignable : ${synchro.erreur}`;
+  if (synchro.derniere !== undefined) return `stat.ink relu à ${formateLHeure(synchro.derniere)}`;
+  return "";
+}
+
+/** Montre le bloc s'il a quelque chose a dire. */
+function decideDeLAffichage() {
+  const veilleActive = veilleConnue !== undefined && veilleConnue.indisponible !== true && veilleConnue.statut !== "arretee";
+  const parties = historiqueConnu?.total ?? 0;
+  elements.envois.hidden = !veilleActive && parties === 0;
+}
+
+/**
+ * Le statut de la veille, en tete du bloc.
  * @param {EtatDeVeille} etat
  */
-export function afficheLesEnvois(etat) {
-  const parties = etat.parties;
-  partiesCourantes = parties;
-  elements.envois.hidden = etat.indisponible === true || (parties.length === 0 && etat.statut === "arretee");
-  elements.envoisStatut.textContent = etat.statut === "arretee" ? "veille arrêtée" : "● veille en cours";
+export function afficheLaVeilleDesEnvois(etat) {
+  veilleConnue = etat;
+  elements.envoisStatut.textContent =
+    etat.indisponible === true ? "" : etat.statut === "arretee" ? "veille arrêtée" : "● veille en cours";
   elements.envoisStatut.classList.toggle("envois__statut--actif", etat.statut !== "arretee");
+  decideDeLAffichage();
+}
+
+/**
+ * Met la liste a jour d'apres l'historique.
+ * @param {EtatDeLHistorique} etat
+ */
+function afficheLHistorique(etat) {
+  historiqueConnu = etat;
+  decideDeLAffichage();
+
+  const { parties, total, synchro } = etat;
+  partiesCourantes = parties;
+  elements.envoisSynchro.textContent = texteDeLaSynchro(synchro);
+  elements.envoisSynchro.classList.toggle("envois__synchro--erreur", synchro.erreur !== undefined);
+  elements.boutonEnvoisRelire.disabled = synchro.enCours;
+  elements.boutonEnvoisPlus.hidden = parties.length >= total;
+  elements.boutonEnvoisPlus.textContent = `Voir plus (${total - parties.length} de plus)`;
 
   if (parties.length === 0) {
     lignes.clear();
@@ -421,46 +540,75 @@ export function afficheLesEnvois(etat) {
   resumeAffiche = resume;
   afficheLeResume(parties);
 
-  const vues = new Set();
+  // Nombre de parties par jour, pour les en-tetes.
+  /** @type {Map<string, number>} */
+  const parJour = new Map();
+  for (const partie of parties) {
+    if (partie.debut === undefined) continue;
+    const clef = clefDuJour(partie.debut);
+    parJour.set(clef, (parJour.get(clef) ?? 0) + 1);
+  }
+
+  // Le dernier jour charge peut continuer au-dela : son nombre n'est pas sur.
+  const tout = parties.length >= total;
+  const dernierJour = parties.findLast((partie) => partie.debut !== undefined)?.debut;
+  const jourIncomplet = tout || dernierJour === undefined ? undefined : clefDuJour(dernierJour);
+
+  const reference = plusRecenteVue;
+  const presentes = new Set();
   /** @type {HTMLLIElement[]} */
   const ordre = [];
+  /** @type {string | undefined} */
+  let jourCourant;
   for (const partie of parties) {
-    vues.add(partie.numero);
+    if (partie.debut !== undefined) {
+      const clef = clefDuJour(partie.debut);
+      if (clef !== jourCourant) {
+        jourCourant = clef;
+        ordre.push(enteteDuJour(partie.debut, clef === jourIncomplet ? undefined : parJour.get(clef)));
+      }
+    }
+    presentes.add(partie.id);
     const signature = signatureDe(partie);
-    let ligne = lignes.get(partie.numero);
+    let ligne = lignes.get(partie.id);
     if (ligne === undefined) {
       ligne = { li: document.createElement("li"), signature: "", url: undefined };
-      lignes.set(partie.numero, ligne);
+      lignes.set(partie.id, ligne);
     }
     if (ligne.signature !== signature) {
       habilleLaLigne(ligne.li, partie);
       ligne.signature = signature;
       ligne.url = partie.url;
     }
-    if (partie.numero > dernierNumeroVu) {
-      dernierNumeroVu = partie.numero;
-      const li = ligne.li;
-      li.classList.add("envoi--nouvelle");
-      setTimeout(() => li.classList.remove("envoi--nouvelle"), DUREE_NOUVELLE_MS);
+    if (!idsVus.has(partie.id)) {
+      idsVus.add(partie.id);
+      const debut = partie.debut === undefined ? Infinity : Date.parse(partie.debut);
+      if (reference !== undefined && debut > reference) {
+        const li = ligne.li;
+        li.classList.add("envoi--nouvelle");
+        setTimeout(() => li.classList.remove("envoi--nouvelle"), DUREE_NOUVELLE_MS);
+      }
     }
     ordre.push(ligne.li);
   }
-  for (const numero of [...lignes.keys()]) if (!vues.has(numero)) lignes.delete(numero);
+  const debuts = parties.filter((partie) => partie.debut !== undefined).map((partie) => Date.parse(/** @type {string} */ (partie.debut)));
+  if (debuts.length > 0) plusRecenteVue = Math.max(plusRecenteVue ?? -Infinity, ...debuts);
+  for (const id of [...lignes.keys()]) if (!presentes.has(id)) lignes.delete(id);
   // Deplacer un noeud existant le garde tel quel : les lignes depliees le restent.
   elements.envoisListe.replaceChildren(...ordre);
 }
 
-/**
- * Les parties deja la (rechargement de la fenetre) ne sont pas « nouvelles ».
- * @param {readonly PartieSuivie[]} parties
- */
-export function retiensLesEnvoisVus(parties) {
-  dernierNumeroVu = Math.max(0, ...parties.map((partie) => partie.numero));
-}
-
-/** Une nouvelle veille repart d'une liste vide : sa premiere partie est nouvelle. */
-export function oublieLesEnvoisVus() {
-  dernierNumeroVu = 0;
+/** Relit la liste ; une erreur est dite a la place de la relecture de stat.ink. */
+let relectureEnCours = Promise.resolve();
+function relisLHistorique() {
+  // Une relecture a la fois, dans l'ordre : la derniere demandee gagne.
+  relectureEnCours = relectureEnCours
+    .then(() => api.historiqueListe(limite))
+    .then(afficheLHistorique)
+    .catch((erreur) => {
+      elements.envoisSynchro.textContent = `Historique illisible : ${messageDe(erreur)}`;
+      elements.envoisSynchro.classList.add("envois__synchro--erreur");
+    });
 }
 
 /**
@@ -481,7 +629,7 @@ async function ouvreLaPartie(url) {
     const detail = await litLeDetail(url);
     const precedente = adresses[rang - 1];
     const suivante = adresses[rang + 1];
-    afficheLaManche(detail, `Partie envoyée ${rang + 1} / ${adresses.length}`, {
+    afficheLaManche(detail, `Partie ${rang + 1} / ${adresses.length} de la liste`, {
       ...(precedente !== undefined ? { precedente: () => void ouvreLaPartie(precedente) } : {}),
       ...(suivante !== undefined ? { suivante: () => void ouvreLaPartie(suivante) } : {}),
       retour: () => montreLaVue("formulaire"),
@@ -502,12 +650,28 @@ elements.envoisListe.addEventListener("click", (evenement) => {
   basculeLaLigne(li);
 });
 
+elements.boutonEnvoisPlus.addEventListener("click", () => {
+  limite += PAR_PAGE;
+  relisLHistorique();
+});
+
+elements.boutonEnvoisRelire.addEventListener("click", () => {
+  elements.boutonEnvoisRelire.disabled = true;
+  void api.historiqueSynchronise(true).catch(() => {});
+});
+
+api.onHistoriqueProgress(relisLHistorique);
+relisLHistorique();
+// Au retour sur la fenetre : le cron a pu envoyer des matchs entre-temps. Le
+// processus principal espace ces relectures (5 minutes au moins).
+window.addEventListener("focus", () => void api.historiqueSynchronise().catch(() => {}));
+
 /**
- * Remplit le formulaire avec la fenetre des parties envoyees : du debut de la
- * premiere a la fin de la derniere, a une minute pres.
+ * Remplit le formulaire avec la fenetre de la derniere serie : du debut de sa
+ * premiere partie a la fin de sa derniere, a une minute pres.
  */
 elements.boutonEnvoisRecuperer.addEventListener("click", () => {
-  const parties = partiesARecuperer(partiesCourantes);
+  const parties = partiesARecuperer(derniereSerie(partiesCourantes));
   const debuts = parties.map((partie) => Date.parse(/** @type {string} */ (partie.debut)));
   const fins = parties.map((partie) => Date.parse(partie.fin ?? /** @type {string} */ (partie.debut)));
   if (debuts.length === 0) return;

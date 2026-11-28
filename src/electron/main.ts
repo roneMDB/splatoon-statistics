@@ -36,7 +36,7 @@ import { toBattleDetail } from "../battleDetail.ts";
 import { cheminDuNavigateur, estUneUrlStatink, saitOuvrirUnLien } from "../lienExterne.ts";
 import { saitOuvrirExplorer } from "../revelePlanche.ts";
 import { parseSessionType, SESSION_TYPES, TYPES_AVEC_EQUIPES } from "../sessionMeta.ts";
-import { fetchBattle, idDuMatchStatink } from "../statink/client.ts";
+import { fetchBattle, fetchBattlePage } from "../statink/client.ts";
 import { KNOWN_LOBBIES } from "../statink/url.ts";
 import { avecLesEquipes, type Equipes } from "../store.ts";
 import { tourneSousWsl, versCheminWindows } from "../wsl.ts";
@@ -61,6 +61,8 @@ import { chargeLHabillage } from "../report/pictos.ts";
 import { MOTIF_SCOTCH } from "../report/texture.ts";
 import { creeLaSauvegarde, destinationDeSauvegarde } from "../sauvegarde.ts";
 import { creeLaVeille } from "./veilleHandler.ts";
+import { creeLeGestionnaireDHistorique } from "./historiqueHandler.ts";
+import { ouvreLHistorique } from "../historique.ts";
 import { creeLEmulateur } from "./emulateurHandler.ts";
 import { demarreObsSiBesoin, messageObs } from "./obsHandler.ts";
 import { commandesObs } from "../obs.ts";
@@ -281,16 +283,36 @@ ipcMain.handle(IPC.readBattle, async (_event, input: ReadBattleInput) => {
 });
 
 /**
- * Une partie que la veille vient d'envoyer n'est encore dans aucune session :
- * on la lit sur stat.ink, par l'identifiant de sa page. L'adresse vient de la
- * sortie de s3s, relayee par la fenetre : on n'interroge que l'API des matchs.
+ * Historique des parties envoyees (voir `src/historique.ts`) : une base SQLite
+ * dans le dossier de donnees de l'application, nourrie par la veille et par
+ * les derniers matchs du compte relus sur stat.ink. Ouverte au premier besoin.
+ */
+const historique = creeLeGestionnaireDHistorique({
+  ouvre: () => ouvreLHistorique(join(app.getPath("userData"), "historique.sqlite")),
+  utilisateur: () => DEFAULT_USER,
+  litLesDerniers: (utilisateur) => fetchBattlePage({ user: utilisateur, page: 1 }),
+  litLeMatch: (id) => fetchBattle(id),
+  onChange: () => {
+    for (const fenetre of BrowserWindow.getAllWindows()) {
+      if (!fenetre.webContents.isDestroyed()) fenetre.webContents.send(IPC.historiqueProgress);
+    }
+  },
+});
+
+ipcMain.handle(IPC.historiqueListe, (_event, limite: unknown) =>
+  historique.liste(typeof limite === "number" ? Math.min(Math.max(Math.trunc(limite), 1), 1000) : 50),
+);
+
+ipcMain.handle(IPC.historiqueSynchronise, (_event, force: unknown) => historique.synchronise(force === true));
+
+/**
+ * Une partie envoyee n'est encore dans aucune session : on prend son match
+ * dans l'historique, ou on le lit sur stat.ink par l'identifiant de sa page
+ * (puis il y est garde). On n'interroge que l'API des matchs.
  */
 ipcMain.handle(IPC.readStatinkBattle, async (_event, url: unknown) => {
-  const id = typeof url === "string" ? idDuMatchStatink(url) : undefined;
-  if (id === undefined) {
-    throw new Error("Cette adresse n'est pas celle d'un match stat.ink.");
-  }
-  return toBattleDetail(await fetchBattle(id));
+  if (typeof url !== "string") throw new Error("Cette adresse n'est pas celle d'un match stat.ink.");
+  return toBattleDetail(await historique.match(url));
 });
 
 /**
@@ -583,6 +605,7 @@ const veille = creeLaVeille({
   lance: spawn,
   plateforme: process.platform,
   reglage: REGLAGES.veille,
+  onPartie: (partie) => historique.surPartie(partie),
   onChange: (etat) => {
     for (const fenetre of BrowserWindow.getAllWindows()) {
       if (!fenetre.webContents.isDestroyed()) fenetre.webContents.send(IPC.veilleProgress, etat);
@@ -696,6 +719,8 @@ void app.whenReady().then(() => {
   sauvegarde.demande();
   // Si le cron tient deja la synchro, la veille cede la place et le dit.
   if (REGLAGES.veille.auDemarrage) veille.demarre();
+  // Les matchs envoyes depuis la derniere fois (par le cron, notamment).
+  void historique.synchronise();
   // OBS accompagne les sessions : lance s'il ne tourne pas, laisse tel quel sinon.
   void demarreObsSiBesoin({
     lance: spawn,

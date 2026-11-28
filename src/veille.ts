@@ -406,7 +406,7 @@ export type PartieSuivie = {
   numero: number;
 };
 
-const RESULTATS_DU_PILOTE: Record<string, Resultat> = {
+export const RESULTATS_DU_PILOTE: Record<string, Resultat> = {
   win: "Victory",
   lose: "Defeat",
   exempted_lose: "Defeat",

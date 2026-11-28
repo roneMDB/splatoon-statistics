@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { MARQUE_DU_PILOTE } from "../../src/veille.ts";
 import { creeLaVeille, type Lanceur } from "../../src/electron/veilleHandler.ts";
-import type { EtatDeVeille } from "../../src/veille.ts";
+import type { EtatDeVeille, PartieDuPilote } from "../../src/veille.ts";
 
 /** Un faux processus : on ecrit sa sortie et on decide de sa fin. */
 class FauxProcessus extends EventEmitter {
@@ -60,13 +60,20 @@ function veilleDeTest(
 ) {
   const { lance, lances } = fauxLanceur(codeDArret, capture, codeDeVerification, codeDeLiberation);
   const etats: EtatDeVeille[] = [];
-  const veille = creeLaVeille({ lance, plateforme, reglage, onChange: (etat) => etats.push(etat) });
-  return { veille, lances, etats };
+  const parties: PartieDuPilote[] = [];
+  const veille = creeLaVeille({
+    lance,
+    plateforme,
+    reglage,
+    onChange: (etat) => etats.push(etat),
+    onPartie: (partie) => parties.push(partie),
+  });
+  return { veille, lances, etats, parties };
 }
 
 describe("creeLaVeille", () => {
   test("lance la commande des reglages, et suit sa sortie", async () => {
-    const { veille, lances } = veilleDeTest();
+    const { veille, lances, parties } = veilleDeTest();
     expect(veille.demarre()).toMatchObject({ statut: "en-cours", phase: "demarrage" });
     expect(lances).toHaveLength(1);
     expect(lances[0]?.fichier).toBe("bash");
@@ -83,6 +90,11 @@ describe("creeLaVeille", () => {
 
     expect(veille.etat().parties).toMatchObject([{ stage: "Galeries Guppy", statut: "envoyee" }]);
     expect(veille.etat().journal).not.toContain("Press Ctrl+C to exit. 42");
+    // L'historique recoit chaque evenement brut, l'annonce comme l'issue.
+    expect(parties).toEqual([
+      { nature: "battle", id: "u-1", stage: "11", resultat: "win", statut: "envoi" },
+      { nature: "battle", id: "u-1", stage: "11", resultat: "win", statut: "envoyee" },
+    ]);
   });
 
   test("ne lance pas une seconde veille par-dessus la premiere", () => {

@@ -1067,7 +1067,42 @@ button:disabled {
 
 .envois__recuperer {
   align-self: flex-start;
-  margin-top: 4px;
+}
+
+/* Un jour de parties : son nom et son nombre, au-dessus de ses lignes. */
+.envois__jour {
+  margin: 10px 0 2px;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.envois__jour:first-child {
+  margin-top: 0;
+}
+
+.envois__pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+}
+
+.envois__pied button {
+  font-size: 12px;
+  padding: 3px 10px 2px;
+}
+
+.envois__synchro {
+  flex: 1;
+  color: var(--texte-doux);
+  text-align: right;
+}
+
+.envois__synchro--erreur {
+  color: var(--erreur);
 }
 
 /* --- Manches --- */
