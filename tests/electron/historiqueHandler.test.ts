@@ -25,7 +25,7 @@ function match(uuid: string, id = ID): StatinkBattle {
 
 function gestionnaire(options: { utilisateur?: string } = {}) {
   let maintenant = 1_000_000;
-  const litLesDerniers = vi.fn(async (_compte: string) => [match("u-1")]);
+  const litLesDerniers = vi.fn(async (_compte: string, _page: number) => [match("u-1")]);
   const litLeMatch = vi.fn(async (id: string) => match("u-1", id));
   const onChange = vi.fn();
   const ouvre = vi.fn(() => ouvreLHistorique(":memory:"));
@@ -33,7 +33,7 @@ function gestionnaire(options: { utilisateur?: string } = {}) {
   const g = creeLeGestionnaireDHistorique({
     ouvre,
     utilisateur: () => options.utilisateur ?? "Gloup",
-    litLesDerniers,
+    litUnePage: litLesDerniers,
     litLeMatch,
     onChange,
     signale,
@@ -54,7 +54,7 @@ describe("gestionnaire d'historique", () => {
   test("la relecture de stat.ink remplit la liste, puis s'espace", async () => {
     const { g, litLesDerniers, avance } = gestionnaire();
     await g.synchronise();
-    expect(litLesDerniers).toHaveBeenCalledWith("Gloup");
+    expect(litLesDerniers).toHaveBeenCalledWith("Gloup", 1);
     expect(g.liste(10)).toMatchObject({ total: 1, parties: [{ id: "u-1", source: "statink" }], synchro: { enCours: false } });
     expect(g.liste(10).synchro.derniere).toBeDefined();
 
@@ -100,6 +100,51 @@ describe("gestionnaire d'historique", () => {
     expect(a).toBe(b);
     expect(litLeMatch).toHaveBeenCalledTimes(1);
     await expect(g.match("https://example.com/")).rejects.toThrow("pas celle d'un match");
+  });
+
+  test("la recuperation complete lit les pages jusqu'a la premiere sans match nouveau, puis les Salmon Run", async () => {
+    const pages: Record<number, StatinkBattle[]> = {
+      1: [match("u-1"), match("u-2")],
+      2: [match("u-3")],
+      3: [match("u-3")],
+    };
+    const litUnePage = vi.fn(async (_compte: string, page: number) => pages[page] ?? []);
+    const litLesJobs = vi.fn(async () => []);
+    const pause = vi.fn(async () => {});
+    const etapes: unknown[] = [];
+    const g = creeLeGestionnaireDHistorique({
+      ouvre: () => ouvreLHistorique(":memory:"),
+      utilisateur: () => "Gloup",
+      litUnePage,
+      litLesJobs,
+      litLeMatch: vi.fn(),
+      onChange: () => etapes.push(g.liste(1).synchro.import),
+      pause,
+    });
+    await g.importeTout();
+    expect(litUnePage.mock.calls.map(([, page]) => page)).toEqual([1, 2, 3]);
+    expect(pause).toHaveBeenCalledTimes(2);
+    expect(litLesJobs).toHaveBeenCalledWith("Gloup");
+    expect(etapes).toContainEqual({ page: 2, matchs: 3 });
+    expect(g.liste(10)).toMatchObject({ total: 3, synchro: { enCours: false, importFini: { matchs: 3, jobs: 0 } } });
+  });
+
+  test("une recuperation complete interrompue garde ce qui a ete lu et le dit", async () => {
+    const litUnePage = vi.fn(async (_compte: string, page: number) => {
+      if (page === 2) throw new Error("statut HTTP 503");
+      return [match("u-1")];
+    });
+    const g = creeLeGestionnaireDHistorique({
+      ouvre: () => ouvreLHistorique(":memory:"),
+      utilisateur: () => "Gloup",
+      litUnePage,
+      litLeMatch: vi.fn(),
+      onChange: () => {},
+      pause: async () => {},
+    });
+    await g.importeTout();
+    expect(g.liste(10).total).toBe(1);
+    expect(g.liste(10).synchro.erreur).toContain("après 1 matchs");
   });
 
   test("une base qui refuse l'ecriture ne fait pas tomber la veille", () => {

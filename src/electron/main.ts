@@ -6,10 +6,10 @@
  * et restent donc testables hors-ligne. Ici, seulement du cablage.
  */
 
-import { app, BrowserWindow, clipboard, ipcMain, Notification, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, shell } from "electron";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -27,6 +27,7 @@ import {
   deleteSession,
   listSessions,
   readSession,
+  precedenteDuMemeType,
   summarizeSessionFile,
   updateSessionMeta,
 } from "../sessionList.ts";
@@ -36,7 +37,7 @@ import { toBattleDetail } from "../battleDetail.ts";
 import { cheminDuNavigateur, estUneUrlStatink, saitOuvrirUnLien } from "../lienExterne.ts";
 import { saitOuvrirExplorer } from "../revelePlanche.ts";
 import { parseSessionType, SESSION_TYPES, TYPES_AVEC_EQUIPES } from "../sessionMeta.ts";
-import { fetchBattle, fetchBattlePage } from "../statink/client.ts";
+import { fetchBattle, fetchBattlePage, fetchSalmon } from "../statink/client.ts";
 import { KNOWN_LOBBIES } from "../statink/url.ts";
 import { avecLesEquipes, type Equipes } from "../store.ts";
 import { tourneSousWsl, versCheminWindows } from "../wsl.ts";
@@ -62,11 +63,17 @@ import { MOTIF_SCOTCH } from "../report/texture.ts";
 import { creeLaSauvegarde, destinationDeSauvegarde } from "../sauvegarde.ts";
 import { creeLaVeille } from "./veilleHandler.ts";
 import { creeLeGestionnaireDHistorique } from "./historiqueHandler.ts";
-import { ouvreLHistorique } from "../historique.ts";
+import { ouvreLHistorique, PAUSE_ENTRE_SERIES_MS, type FiltreDeLHistorique } from "../historique.ts";
+import { creeLeGestionnaireDeStatistiques, estUnePeriode } from "./statistiquesHandler.ts";
+import { creeLesAutomatismes } from "./automatismes.ts";
+import { litLesHoraires } from "../rotation.ts";
+import { enCsv } from "../exportCsv.ts";
+import { envoieSurDiscord } from "../discord.ts";
+import { cleDuStageSplatnet, libelleDuMode, libelleDuResultat, libelleDuStage } from "../libelles.fr.ts";
 import { creeLEmulateur } from "./emulateurHandler.ts";
 import { demarreObsSiBesoin, messageObs } from "./obsHandler.ts";
 import { commandesObs } from "../obs.ts";
-import type { AlerteDeVeille, StatutDeVeille } from "../veille.ts";
+import type { AlerteDeVeille, PartieDuPilote, StatutDeVeille } from "../veille.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -179,6 +186,8 @@ const sauvegarde = creeLaSauvegarde({
   destination: destinationDeSauvegarde(REGLAGES.sauvegarde.dossier, homedir()),
   cheminReglages: cheminDesReglages(),
   dossierSessions: DEFAULT_OUT_DIR,
+  // `historique` est declare plus bas : il n'est appele qu'a la copie.
+  exporteLHistorique: (chemin) => historique.exporte(chemin),
 });
 
 /** Rend le resultat de `ecriture` tel quel, apres avoir demande une sauvegarde. */
@@ -290,18 +299,93 @@ ipcMain.handle(IPC.readBattle, async (_event, input: ReadBattleInput) => {
 const historique = creeLeGestionnaireDHistorique({
   ouvre: () => ouvreLHistorique(join(app.getPath("userData"), "historique.sqlite")),
   utilisateur: () => DEFAULT_USER,
-  litLesDerniers: (utilisateur) => fetchBattlePage({ user: utilisateur, page: 1 }),
+  litUnePage: (utilisateur, page) => fetchBattlePage({ user: utilisateur, page }),
+  litLesJobs: (utilisateur) => fetchSalmon(utilisateur),
   litLeMatch: (id) => fetchBattle(id),
   onChange: () => {
+    sauvegarde.demande();
     for (const fenetre of BrowserWindow.getAllWindows()) {
       if (!fenetre.webContents.isDestroyed()) fenetre.webContents.send(IPC.historiqueProgress);
     }
   },
 });
 
-ipcMain.handle(IPC.historiqueListe, (_event, limite: unknown) =>
-  historique.liste(typeof limite === "number" ? Math.min(Math.max(Math.trunc(limite), 1), 1000) : 50),
+/** Le filtre recu de la fenetre, champ par champ : ce qui n'est pas reconnu est ignore. */
+function filtreValide(brut: unknown): FiltreDeLHistorique {
+  if (brut === null || typeof brut !== "object") return {};
+  const { regle, resultat, echecs, jour } = brut as Record<string, unknown>;
+  return {
+    ...(typeof regle === "string" && /^[a-z_]{1,30}$/.test(regle) ? { regle } : {}),
+    ...(resultat === "victoire" || resultat === "defaite" ? { resultat } : {}),
+    ...(echecs === true ? { echecs } : {}),
+    ...(typeof jour === "string" && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? { jour } : {}),
+  };
+}
+
+ipcMain.handle(IPC.historiqueListe, (_event, limite: unknown, filtre: unknown) =>
+  historique.liste(
+    typeof limite === "number" ? Math.min(Math.max(Math.trunc(limite), 1), 1000) : 50,
+    filtreValide(filtre),
+  ),
 );
+
+ipcMain.handle(IPC.historiqueImporteTout, () => historique.importeTout());
+
+/** L'historique en CSV, dans les Documents par defaut. */
+ipcMain.handle(IPC.historiqueExporteCsv, async (event) => {
+  const fenetre = BrowserWindow.fromWebContents(event.sender);
+  const options = {
+    title: "Exporter l'historique",
+    defaultPath: join(app.getPath("documents"), `historique-splatoon-${new Date().toISOString().slice(0, 10)}.csv`),
+    filters: [{ name: "CSV", extensions: ["csv"] }],
+  };
+  const choix = fenetre === null ? await dialog.showSaveDialog(options) : await dialog.showSaveDialog(fenetre, options);
+  if (choix.canceled || choix.filePath === undefined) return undefined;
+  await writeFile(choix.filePath, enCsv(historique.base().toutes()), "utf8");
+  return choix.filePath;
+});
+
+/**
+ * Statistiques (voir `src/statistiques.ts`) : calculees sur la base, avec la
+ * rotation de splatoon3.ink et les comptes du club, gardes 10 minutes.
+ */
+const statistiques = creeLeGestionnaireDeStatistiques({
+  base: () => historique.base(),
+  sessions: async () => (await listSessions()).sessions,
+  objectifsParArme: REGLAGES.objectifsParArme,
+  comptesDuClub: REGLAGES.club.comptes,
+  litLesHoraires: () => litLesHoraires(),
+  litLesDerniers: (compte) => fetchBattlePage({ user: compte, page: 1 }),
+});
+
+ipcMain.handle(IPC.statistiques, (_event, periode: unknown) =>
+  statistiques.ecran(estUnePeriode(periode) ? periode : "30"),
+);
+
+ipcMain.handle(IPC.statistiquesRotation, () => statistiques.rotation());
+
+ipcMain.handle(IPC.statistiquesClub, (_event, force: unknown) => statistiques.duClub(force === true));
+
+/**
+ * Compte rendu et derniere planche sur le webhook Discord des reglages. Le
+ * texte vient de la fenetre : c'est celui qu'elle affiche, saisies comprises.
+ */
+ipcMain.handle(IPC.discordEnvoie, async (_event, input: unknown) => {
+  const webhook = REGLAGES.discord.webhook;
+  if (webhook === "") throw new Error("Aucun webhook Discord dans les réglages.");
+  const { texte, planche } = (input ?? {}) as { texte?: unknown; planche?: unknown };
+  const images =
+    planche === true
+      ? await Promise.all(
+          imagesDeLaDernierePlanche.map(async (chemin) => ({
+            nom: chemin.split(/[\\/]/).pop() ?? "planche.png",
+            contenu: await readFile(chemin),
+          })),
+        )
+      : [];
+  if (planche === true && images.length === 0) throw new Error("Aucune planche fabriquée depuis l'ouverture.");
+  return envoieSurDiscord({ webhook, ...(typeof texte === "string" ? { texte } : {}), images });
+});
 
 ipcMain.handle(IPC.historiqueSynchronise, (_event, force: unknown) => historique.synchronise(force === true));
 
@@ -341,12 +425,24 @@ ipcMain.handle(IPC.buildReport, async (_event, input: BuildReportInput) => {
 
   // readSession refuse tout chemin hors du dossier des sessions.
   const file = avecLesEquipes(await readSession(input.path), equipesDe(input));
+  // La section « progression » compare a la session precedente du meme type.
+  const precedente = sections.includes("progression")
+    ? precedenteDuMemeType((await listSessions()).sessions, input.path)
+    : undefined;
   return construisLeCompteRendu(file, {
     sections,
+    ...(precedente !== undefined ? { precedente: await readSession(precedente.path) } : {}),
     ...(input.objectif !== undefined ? { objectif: input.objectif } : {}),
     ...(input.ressenti !== undefined ? { ressenti: input.ressenti } : {}),
   });
 });
+
+/**
+ * Les images de la derniere planche fabriquee : c'est elle que « Envoyer sur
+ * Discord » joint. Gardee ici plutot que recue de la fenetre, pour n'envoyer
+ * que des fichiers que l'application vient d'ecrire.
+ */
+let imagesDeLaDernierePlanche: string[] = [];
 
 ipcMain.handle(IPC.buildPlanche, async (_event, input: BuildPlancheInput) => {
   // `readSession`, appele par les outils, refuse tout chemin hors du dossier
@@ -369,6 +465,7 @@ ipcMain.handle(IPC.buildPlanche, async (_event, input: BuildPlancheInput) => {
     DEFAULT_PLANCHE_DIR,
     { ...(entete === undefined ? {} : { entete }), equipes: equipesDe(input) },
   );
+  imagesDeLaDernierePlanche = resultat.images.map((image) => image.chemin);
   if (!sousWslActif) return resultat;
 
   // Sous WSL, le chemin Linux affiche ne se colle pas dans l'explorateur
@@ -590,6 +687,86 @@ function previensDeLAlerte(alerte: AlerteDeVeille): void {
   notification.show();
 }
 
+/** Une notification du systeme ; la cliquer ramene la fenetre. Sans effet si les notifications sont coupees. */
+function notifie(title: string, body: string, auClic?: () => void): void {
+  if (!REGLAGES.notifications || !Notification.isSupported()) return;
+  const notification = new Notification({ title, body, icon: join(here, "renderer", "icone.png") });
+  notification.on("click", () => {
+    const fenetre = BrowserWindow.getAllWindows()[0];
+    if (fenetre === undefined || fenetre.isDestroyed()) return;
+    if (fenetre.isMinimized()) fenetre.restore();
+    fenetre.focus();
+    auClic?.();
+  });
+  notification.show();
+}
+
+/**
+ * Une partie envoyee se signale quand la fenetre n'est pas au premier plan
+ * (on joue) ; un envoi rate se signale toujours.
+ */
+function previensDeLaPartie(partie: PartieDuPilote): void {
+  if (partie.statut !== "envoyee" && partie.statut !== "echec") return;
+  const fenetre = BrowserWindow.getAllWindows()[0];
+  if (partie.statut === "envoyee" && fenetre?.isFocused() === true) return;
+  const quoi =
+    partie.nature === "job"
+      ? "Salmon Run"
+      : [
+          partie.regle === undefined ? undefined : libelleDuMode(partie.regle),
+          partie.stage === undefined ? undefined : libelleDuStage(cleDuStageSplatnet(partie.stage), partie.stage),
+        ]
+          .filter((morceau) => morceau !== undefined)
+          .join(", ");
+  if (partie.statut === "echec") {
+    notifie("Envoi à stat.ink raté", `${quoi}${partie.message === undefined ? "" : ` : ${partie.message}`}`);
+    return;
+  }
+  const resultat = partie.resultat === undefined ? "Partie envoyée" : libelleDuResultat(partie.resultat);
+  notifie(resultat, quoi === "" ? "Envoyée sur stat.ink" : `${quoi} — envoyée sur stat.ink`);
+}
+
+/** Previent la fenetre que la serie est finie : elle propose le compte rendu. */
+function annonceLaFinDeSerie(): void {
+  for (const fenetre of BrowserWindow.getAllWindows()) {
+    if (!fenetre.webContents.isDestroyed()) fenetre.webContents.send(IPC.serieTerminee);
+  }
+}
+
+/**
+ * Fin de serie, arret apres inactivite, demarrage a heure fixe (voir
+ * `automatismes.ts`). `veille` est declaree plus bas : elle n'est appelee
+ * qu'a l'echeance d'une minuterie.
+ */
+const automatismes = creeLesAutomatismes({
+  finDeSerieMs: PAUSE_ENTRE_SERIES_MS,
+  arretApresMs: REGLAGES.veille.arretApresMinutes * 60_000,
+  heureDeDemarrage: REGLAGES.veille.heureDeDemarrage,
+  veilleEnCours: () => veille.etat().statut === "en-cours",
+  demarreLaVeille: () => {
+    veille.demarre();
+  },
+  arreteLaVeille: () => {
+    void veille.arrete();
+  },
+  onFinDeSerie: () => {
+    const { serie } = historique.liste(1);
+    const victoires = serie.filter((partie) => partie.resultat === "Victory").length;
+    const defaites = serie.filter((partie) => partie.resultat === "Defeat").length;
+    notifie(
+      "Série terminée",
+      `${serie.length} parties, ${victoires} V / ${defaites} D. Cliquez pour en faire le compte rendu.`,
+      annonceLaFinDeSerie,
+    );
+    annonceLaFinDeSerie();
+  },
+  onArretAutomatique: () =>
+    notifie(
+      "Veille arrêtée",
+      `Aucune partie depuis ${REGLAGES.veille.arretApresMinutes} minutes : la veille s'est arrêtée seule.`,
+    ),
+});
+
 /** Derniere alerte annoncee : on ne previent qu'a son apparition, ou quand elle s'aggrave. */
 let alerteAnnoncee: AlerteDeVeille | undefined;
 
@@ -605,7 +782,11 @@ const veille = creeLaVeille({
   lance: spawn,
   plateforme: process.platform,
   reglage: REGLAGES.veille,
-  onPartie: (partie) => historique.surPartie(partie),
+  onPartie: (partie) => {
+    historique.surPartie(partie);
+    if (partie.statut === "envoyee") automatismes.surPartieEnvoyee();
+    previensDeLaPartie(partie);
+  },
   onChange: (etat) => {
     for (const fenetre of BrowserWindow.getAllWindows()) {
       if (!fenetre.webContents.isDestroyed()) fenetre.webContents.send(IPC.veilleProgress, etat);
@@ -615,11 +796,25 @@ const veille = creeLaVeille({
     if (etat.statut !== statutAnnonce) {
       statutAnnonce = etat.statut;
       void emulateur.rafraichis();
+      if (etat.statut === "en-cours") automatismes.surVeilleDemarree();
+      if (etat.statut === "arretee") automatismes.surVeilleArretee();
     }
   },
 });
 
 ipcMain.handle(IPC.veilleEtat, () => veille.etat());
+
+/**
+ * « Renvoyer » : la veille relancee commence par son rattrapage (`-r`), qui
+ * envoie toute partie absente de stat.ink, les echecs compris.
+ */
+ipcMain.handle(IPC.veilleRenvoie, async () => {
+  if (veille.etat().statut !== "arretee") {
+    await veille.arrete();
+    await veille.attendsLaFin(DELAI_DE_FIN_DE_VEILLE_MS);
+  }
+  return veille.demarre();
+});
 
 ipcMain.handle(IPC.veilleStart, () => veille.demarre());
 

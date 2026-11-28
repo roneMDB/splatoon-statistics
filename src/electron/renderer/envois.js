@@ -81,6 +81,12 @@ let partiesCourantes = [];
 /** Nombre de parties demandees a l'historique. */
 let limite = parPage;
 
+/**
+ * Le filtre choisi au-dessus de la liste.
+ * @type {import("../../historique.ts").FiltreDeLHistorique}
+ */
+let filtre = {};
+
 /** Dernier etat de l'historique : sa serie sert a « Récupérer ces parties ». */
 /** @type {EtatDeLHistorique | undefined} */
 let historiqueConnu;
@@ -124,6 +130,31 @@ function libelleDeLaPartie(partie) {
   if (partie.nature === "job") return "Salmon Run";
   const morceaux = [partie.regle, partie.stage].filter((morceau) => morceau !== undefined);
   return morceaux.length > 0 ? morceaux.join(" · ") : "Match";
+}
+
+/**
+ * Mes chiffres sur une ligne : « 4/2/3 · 5 spé » (kills, assistances, morts,
+ * speciaux), ou les oeufs d'or et les vagues d'un Salmon Run. Vide tant que
+ * le match n'a pas ete relu sur stat.ink.
+ * @param {PartieSuivie} partie
+ */
+function texteDesChiffresDe(partie) {
+  const c = partie.chiffres;
+  if (c === undefined) return { court: "", long: "" };
+  if (partie.nature === "job") {
+    const morceaux = [];
+    if (c.oeufs !== undefined) morceaux.push(`${c.oeufs} œufs`);
+    if (c.vagues !== undefined) morceaux.push(`${c.vagues} vague${c.vagues > 1 ? "s" : ""}`);
+    return { court: morceaux.join(" · "), long: "Œufs d'or rapportés · vagues réussies" };
+  }
+  if (c.kill === undefined || c.death === undefined) return { court: "", long: "" };
+  const court = `${c.kill}/${c.assist ?? 0}/${c.death}${c.special === undefined ? "" : ` · ${c.special} spé`}`;
+  const long =
+    `${c.kill} kills, ${c.assist ?? 0} assistances, ${c.death} morts` +
+    (c.special === undefined ? "" : `, ${c.special} spéciaux`) +
+    (c.inked === undefined ? "" : `, ${c.inked.toLocaleString("fr-FR")} points d'encrage`) +
+    (partie.arme === undefined ? "" : ` — ${partie.arme}`);
+  return { court, long };
 }
 
 /**
@@ -323,14 +354,44 @@ function habilleLaLigne(li, partie) {
   resultat.textContent =
     (partie.resultat ? RESULTATS[partie.resultat] ?? partie.resultat : "") + (partie.ko ? " KO" : "");
 
+  const chiffres = document.createElement("span");
+  chiffres.className = "envoi__chiffres";
+  const texteDesChiffres = texteDesChiffresDe(partie);
+  chiffres.textContent = texteDesChiffres.court;
+  if (texteDesChiffres.long !== "") chiffres.title = texteDesChiffres.long;
+
   const statut = document.createElement("span");
   statut.className = "envoi__statut";
   statut.textContent = STATUTS[partie.statut];
   // La reponse de stat.ink a un envoi rate, au survol.
   if (partie.message) statut.title = partie.message;
 
-  deplier.append(chevron, heure, stage, resultat, statut);
+  deplier.append(chevron, heure, stage, resultat, chiffres, statut);
   entete.append(deplier);
+
+  // Un envoi rate se renvoie : la veille relancee rattrape ce qui manque a stat.ink.
+  if (partie.statut === "echec") {
+    const renvoyer = document.createElement("button");
+    renvoyer.type = "button";
+    renvoyer.className = "bouton--discret envoi__renvoyer";
+    renvoyer.textContent = "Renvoyer";
+    renvoyer.title = "Relancer la veille : son rattrapage renvoie les parties absentes de stat.ink";
+    renvoyer.addEventListener("click", () => {
+      renvoyer.disabled = true;
+      renvoyer.textContent = "Relance…";
+      void api
+        .veilleRenvoie()
+        .then(() => {
+          renvoyer.textContent = "Veille relancée";
+        })
+        .catch((erreur) => {
+          renvoyer.disabled = false;
+          renvoyer.textContent = "Renvoyer";
+          bandeau(elements.erreur, messageDe(erreur));
+        });
+    });
+    entete.append(renvoyer);
+  }
 
   const url = partie.url;
   if (url !== undefined) {
@@ -384,7 +445,24 @@ function bilan(parties) {
   const morceaux = [`Dernière série : ${parties.length} partie${parties.length > 1 ? "s" : ""}`];
   if (victoires + defaites > 0) morceaux.push(`${victoires} V / ${defaites} D`);
   if (echecs > 0) morceaux.push(`${echecs} échec${echecs > 1 ? "s" : ""}`);
+  const enCours = serieEnCours(envoyees);
+  if (enCours !== undefined) morceaux.push(enCours);
   return morceaux.join(" — ");
+}
+
+/**
+ * La serie de resultats en cours, la plus recente partie en tete : « 3
+ * victoires d'affilée ». Rien sous deux parties.
+ * @param {readonly PartieSuivie[]} parties
+ */
+function serieEnCours(parties) {
+  const jouees = parties.filter((partie) => partie.resultat === "Victory" || partie.resultat === "Defeat");
+  const premier = jouees[0]?.resultat;
+  if (premier === undefined) return undefined;
+  let nombre = 0;
+  while (jouees[nombre]?.resultat === premier) nombre += 1;
+  if (nombre < 2) return undefined;
+  return premier === "Victory" ? `${nombre} victoires d'affilée` : `${nombre} défaites d'affilée`;
 }
 
 /**
@@ -492,7 +570,16 @@ function afficheLHistorique(etat) {
 
   if (parties.length === 0) {
     lignes.clear();
-    elements.envoisListe.replaceChildren();
+    const filtree = Object.keys(filtre).length > 0;
+    const vide = document.createElement("li");
+    vide.className = "envois__vide";
+    vide.textContent = filtree ? "Aucune partie ne correspond au filtre." : "";
+    elements.envoisListe.replaceChildren(...(filtree ? [vide] : []));
+    resumeAffiche = "";
+    if (filtree && serie.length > 0) {
+      afficheLeResume(serie);
+      return;
+    }
     elements.envoisBilan.textContent = "En attente de la première partie.";
     elements.envoisPlage.textContent = "";
     elements.envoisFrise.replaceChildren();
@@ -570,7 +657,7 @@ let relectureEnCours = Promise.resolve();
 function relisLHistorique() {
   // Une relecture a la fois, dans l'ordre : la derniere demandee gagne.
   relectureEnCours = relectureEnCours
-    .then(() => api.historiqueListe(limite))
+    .then(() => api.historiqueListe(limite, filtre))
     .then(afficheLHistorique)
     .catch((erreur) => {
       elements.envoisSynchro.textContent = `Historique illisible : ${messageDe(erreur)}`;
@@ -622,6 +709,49 @@ elements.boutonEnvoisPlus.addEventListener("click", () => {
   relisLHistorique();
 });
 
+/** Le filtre lu dans les champs au-dessus de la liste. */
+function lisLeFiltre() {
+  /** @type {import("../../historique.ts").FiltreDeLHistorique} */
+  const lu = {};
+  if (elements.envoisFiltreMode.value !== "") lu.regle = elements.envoisFiltreMode.value;
+  const resultat = elements.envoisFiltreResultat.value;
+  if (resultat === "victoire" || resultat === "defaite") lu.resultat = resultat;
+  if (elements.envoisFiltreEchecs.checked) lu.echecs = true;
+  if (elements.envoisFiltreJour.value !== "") lu.jour = elements.envoisFiltreJour.value;
+  return lu;
+}
+
+for (const champ of [
+  elements.envoisFiltreMode,
+  elements.envoisFiltreResultat,
+  elements.envoisFiltreEchecs,
+  elements.envoisFiltreJour,
+]) {
+  champ.addEventListener("change", () => {
+    filtre = lisLeFiltre();
+    limite = parPage;
+    elements.boutonEnvoisFiltreEfface.hidden = Object.keys(filtre).length === 0;
+    relisLHistorique();
+  });
+}
+
+elements.boutonEnvoisFiltreEfface.addEventListener("click", () => {
+  elements.envoisFiltreMode.value = "";
+  elements.envoisFiltreResultat.value = "";
+  elements.envoisFiltreEchecs.checked = false;
+  elements.envoisFiltreJour.value = "";
+  filtre = {};
+  limite = parPage;
+  elements.boutonEnvoisFiltreEfface.hidden = true;
+  relisLHistorique();
+});
+
+// La serie vient de finir : on la montre, avec l'invitation au compte rendu.
+api.onSerieTerminee(() => {
+  montreLOnglet("envois");
+  elements.envoisFinDeSerie.hidden = false;
+});
+
 elements.boutonEnvoisRelire.addEventListener("click", () => {
   elements.boutonEnvoisRelire.disabled = true;
   void api.historiqueSynchronise(true).catch(() => {});
@@ -652,6 +782,7 @@ elements.boutonEnvoisRecuperer.addEventListener("click", () => {
   if (debuts.length === 0) return;
 
   cacheLesBandeaux();
+  elements.envoisFinDeSerie.hidden = true;
   montreLOnglet("session");
   elements.debut.value = versChampDate(new Date(Math.min(...debuts) - MARGE_MS));
   elements.fin.value = versChampDate(new Date(Math.min(Math.max(...fins) + MARGE_MS, Date.now())));

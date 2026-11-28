@@ -1,5 +1,5 @@
-import { MAX_ATTEMPTS, RETRY_BASE_DELAY_MS, STATINK_ORIGIN, USER_AGENT } from "../config.ts";
-import type { StatinkBattle } from "./types.ts";
+import { MAX_ATTEMPTS, REQUEST_TIMEOUT_MS, RETRY_BASE_DELAY_MS, STATINK_ORIGIN, USER_AGENT } from "../config.ts";
+import type { StatinkBattle, StatinkSalmon } from "./types.ts";
 import { buildBattleListUrl, type BattleListRequest } from "./url.ts";
 
 /** Dependances injectables, pour tester sans reseau ni attente reelle. */
@@ -71,6 +71,24 @@ export async function fetchBattle(id: string, deps: ClientDeps = {}): Promise<St
   return parsed as StatinkBattle;
 }
 
+/**
+ * Les Salmon Run du compte. stat.ink les rend tous d'un coup, sans pages.
+ */
+export async function fetchSalmon(user: string, deps: ClientDeps = {}): Promise<StatinkSalmon[]> {
+  const pseudo = user.trim();
+  if (pseudo === "") throw new Error("Le pseudo stat.ink est vide.");
+  const url = new URL(`/@${encodeURIComponent(pseudo)}/salmon3.json`, STATINK_ORIGIN).toString();
+  const parsed = await fetchJson(
+    url,
+    "stat.ink a renvoye 404 : le compte est inconnu, ou son journal de Salmon Run n'est pas public.",
+    deps,
+  );
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Reponse inattendue de stat.ink : une liste de Salmon Run etait attendue, recu ${typeof parsed}.`);
+  }
+  return parsed as StatinkSalmon[];
+}
+
 async function fetchJson(url: string, message404: string, deps: ClientDeps): Promise<unknown> {
   const doFetch = deps.fetch ?? globalThis.fetch;
   const sleep = deps.sleep ?? defaultSleep;
@@ -101,6 +119,8 @@ async function requestJson(doFetch: DoFetch, url: string, message404: string): P
         "user-agent": USER_AGENT,
         accept: "application/json",
       },
+      // Couvre aussi la lecture du corps, plus bas.
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
     throw new RetryableError(
@@ -121,7 +141,16 @@ async function requestJson(doFetch: DoFetch, url: string, message404: string): P
     throw new RetryableError(`statut HTTP ${response.status}`);
   }
 
-  const body = await response.text();
+  // La connexion peut tomber pendant la lecture du corps (« terminated ») :
+  // c'est une erreur reseau comme une autre, qu'une nouvelle tentative resout.
+  let body: string;
+  try {
+    body = await response.text();
+  } catch (error) {
+    throw new RetryableError(
+      `Erreur reseau pendant la lecture : ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
   try {
     return JSON.parse(body);
   } catch {

@@ -63,6 +63,14 @@ const FONCTIONS = [
   ["historiqueListe", "historiqueListe"],
   ["historiqueSynchronise", "historiqueSynchronise"],
   ["onHistoriqueProgress", "historiqueProgress"],
+  ["historiqueImporteTout", "historiqueImporteTout"],
+  ["historiqueExporteCsv", "historiqueExporteCsv"],
+  ["onSerieTerminee", "serieTerminee"],
+  ["statistiques", "statistiques"],
+  ["statistiquesRotation", "statistiquesRotation"],
+  ["statistiquesClub", "statistiquesClub"],
+  ["discordEnvoie", "discordEnvoie"],
+  ["veilleRenvoie", "veilleRenvoie"],
   ["onEmulateurProgress", "emulateurProgress"],
 ] as const satisfies ReadonlyArray<readonly [string, keyof typeof IPC]>;
 
@@ -213,6 +221,7 @@ describe("main.ts cable un gestionnaire pour chaque canal", () => {
         cle === IPC.fetchProgress ||
         cle === IPC.veilleProgress ||
         cle === IPC.historiqueProgress ||
+        cle === IPC.serieTerminee ||
         cle === IPC.emulateurProgress
       ) continue;
       expect(

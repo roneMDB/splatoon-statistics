@@ -195,6 +195,11 @@ function remplisLesReglages(reglages) {
   elements.reglageVeilleAuDemarrage.checked = reglages.veille.auDemarrage;
   elements.reglageNavigateur.value = reglages.navigateur;
   elements.reglagePartiesAffichees.value = String(reglages.partiesAffichees);
+  elements.reglageVeilleHeure.value = reglages.veille.heureDeDemarrage;
+  elements.reglageVeilleArret.value = String(reglages.veille.arretApresMinutes);
+  elements.reglageNotifications.checked = reglages.notifications;
+  elements.reglageDiscordWebhook.value = reglages.discord.webhook;
+  elements.reglageClubComptes.value = reglages.club.comptes.join(", ");
   for (const champ of elements.reglagesSeuils.querySelectorAll("input")) {
     const { cle = "", unite = "" } = champ.dataset;
     champ.value = String(versLEcran(parCle(reglages.seuils)[cle] ?? Number.NaN, unite));
@@ -242,6 +247,16 @@ function lisLesReglages() {
       commande: elements.reglageVeilleCommande.value,
       distribution: elements.reglageVeilleDistribution.value,
       auDemarrage: elements.reglageVeilleAuDemarrage.checked,
+      heureDeDemarrage: elements.reglageVeilleHeure.value,
+      arretApresMinutes: elements.reglageVeilleArret.valueAsNumber,
+    },
+    notifications: elements.reglageNotifications.checked,
+    discord: { webhook: elements.reglageDiscordWebhook.value },
+    club: {
+      comptes: elements.reglageClubComptes.value
+        .split(",")
+        .map((compte) => compte.trim())
+        .filter((compte) => compte !== ""),
     },
     navigateur: elements.reglageNavigateur.value,
     partiesAffichees: elements.reglagePartiesAffichees.valueAsNumber,

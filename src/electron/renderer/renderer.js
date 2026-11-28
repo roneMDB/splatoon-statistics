@@ -18,6 +18,7 @@ import { rafraichisLaListe } from "./liste.js";
 import "./manche.js";
 import { montreLesChampsDuType, preRemplisLaFenetre } from "./recuperation.js";
 import "./reglages.js";
+import "./statistiques.js";
 import "./veille.js";
 
 /**

@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   creeLaSauvegarde,
   destinationDeSauvegarde,
+  HISTORIQUE_DANS_LA_SAUVEGARDE,
   sauvegarde,
   SOUS_DOSSIER_DE_SAUVEGARDE,
 } from "../src/sauvegarde.ts";
+import { ouvreLHistorique } from "../src/historique.ts";
 
 let racine: string;
 let travail: string;
@@ -98,6 +100,23 @@ describe("sauvegarde", () => {
     const destination = destinationDeSauvegarde("", racine);
     await sauvegarde({ ...options(), destination });
     expect(existsSync(join(racine, "Mon Drive", SOUS_DOSSIER_DE_SAUVEGARDE, "settings.json"))).toBe(true);
+  });
+
+  test("l'historique est copie par un instantane, et seulement s'il a change", async () => {
+    const historique = ouvreLHistorique(join(travail, "historique.sqlite"), () => 1_000);
+    const avecHistorique = () => ({ ...options(), exporteLHistorique: historique.exporte });
+    historique.enregistreDeLaVeille({ nature: "battle", id: "u-1", statut: "envoyee" });
+
+    expect(await sauvegarde(avecHistorique())).toMatchObject({ copies: 4 });
+    expect(await sauvegarde(avecHistorique())).toMatchObject({ copies: 0, inchanges: 4 });
+
+    historique.enregistreDeLaVeille({ nature: "battle", id: "u-2", statut: "envoyee" });
+    expect(await sauvegarde(avecHistorique())).toMatchObject({ copies: 1, inchanges: 3 });
+    historique.ferme();
+
+    const copie = ouvreLHistorique(join(cible, HISTORIQUE_DANS_LA_SAUVEGARDE));
+    expect(copie.liste(10).total).toBe(2);
+    copie.ferme();
   });
 
   test("un dossier de sessions absent n'est pas une erreur", async () => {

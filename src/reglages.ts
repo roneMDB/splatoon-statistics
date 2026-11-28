@@ -81,8 +81,29 @@ export type Reglages = {
    * Veille s3s lancee par le bouton de la fenetre (voir `src/veille.ts`).
    * `distribution` vide : la distribution WSL par defaut, depuis Windows.
    * `auDemarrage` : la veille part seule a l'ouverture de l'application.
+   * `heureDeDemarrage` (`HH:MM`, vide : jamais) : elle part seule chaque jour
+   * a cette heure si l'application est ouverte. `arretApresMinutes` (0 :
+   * jamais) : elle s'arrete seule apres ce temps sans partie nouvelle.
    */
-  veille: { commande: string; distribution: string; auDemarrage: boolean };
+  veille: {
+    commande: string;
+    distribution: string;
+    auDemarrage: boolean;
+    heureDeDemarrage: string;
+    arretApresMinutes: number;
+  };
+  /**
+   * Notifications du systeme : partie envoyee, envoi rate, veille arretee,
+   * serie terminee.
+   */
+  notifications: boolean;
+  /**
+   * Webhook Discord ou envoyer le compte rendu et la planche
+   * (`https://discord.com/api/webhooks/...`). Vide : pas de bouton d'envoi.
+   */
+  discord: { webhook: string };
+  /** Comptes stat.ink des joueurs du club, compares dans les statistiques. */
+  club: { comptes: string[] };
   /**
    * Executable du navigateur qui ouvre les liens stat.ink. Vide : celui du
    * systeme (`$BROWSER` puis `xdg-open` sous Linux, le navigateur par defaut
@@ -97,6 +118,9 @@ export type Reglages = {
    */
   partiesAffichees: number;
 };
+
+export const ARRET_DE_LA_VEILLE_MAX_MINUTES = 600;
+export const COMPTES_DU_CLUB_MAX = 12;
 
 export const PARTIES_AFFICHEES_MIN = 5;
 export const PARTIES_AFFICHEES_MAX = 200;
@@ -128,7 +152,10 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   },
   objectifsParArme: {},
   sauvegarde: { automatique: true, dossier: "" },
-  veille: { commande: "s3s-sync -r -M 60", distribution: "", auDemarrage: true },
+  veille: { commande: "s3s-sync -r -M 60", distribution: "", auDemarrage: true, heureDeDemarrage: "", arretApresMinutes: 0 },
+  notifications: true,
+  discord: { webhook: "" },
+  club: { comptes: [] },
   navigateur: "",
   partiesAffichees: 30,
 };
@@ -242,6 +269,11 @@ function refuseLesClesInconnues(objet: Record<string, unknown>, connues: readonl
   }
 }
 
+/** Un webhook Discord : seule adresse a laquelle l'application envoie un compte rendu. */
+export function estUnWebhookDiscord(adresse: string): boolean {
+  return /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(adresse);
+}
+
 function texteNonVide(valeur: unknown, ou: string): string {
   if (typeof valeur !== "string" || valeur.trim() === "") {
     throw new Error(`${ou} : texte non vide attendu.`);
@@ -351,7 +383,25 @@ export function valideLesReglages(brut: unknown, source = "settings.json"): Regl
     const ou = `${source}, "veille"`;
     if (!estUnObjet(brut.veille)) throw new Error(`${ou} : objet attendu.`);
     refuseLesClesInconnues(brut.veille, Object.keys(REGLAGES_PAR_DEFAUT.veille), ou);
-    const { commande, distribution, auDemarrage } = brut.veille;
+    const { commande, distribution, auDemarrage, heureDeDemarrage, arretApresMinutes } = brut.veille;
+    if (heureDeDemarrage !== undefined) {
+      const heure = typeof heureDeDemarrage === "string" ? heureDeDemarrage.trim() : undefined;
+      if (heure === undefined || (heure !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(heure))) {
+        throw new Error(`${ou}.heureDeDemarrage : heure HH:MM attendue (21:00), ou vide.`);
+      }
+      reglages.veille.heureDeDemarrage = heure;
+    }
+    if (arretApresMinutes !== undefined) {
+      if (
+        typeof arretApresMinutes !== "number" ||
+        !Number.isInteger(arretApresMinutes) ||
+        arretApresMinutes < 0 ||
+        arretApresMinutes > ARRET_DE_LA_VEILLE_MAX_MINUTES
+      ) {
+        throw new Error(`${ou}.arretApresMinutes : entier de 0 a ${ARRET_DE_LA_VEILLE_MAX_MINUTES} attendu (0 : jamais).`);
+      }
+      reglages.veille.arretApresMinutes = arretApresMinutes;
+    }
     if (commande !== undefined) reglages.veille.commande = texteNonVide(commande, `${ou}.commande`);
     if (distribution !== undefined) {
       // Un nom de distribution part en argument de `wsl.exe -d`.
@@ -363,6 +413,46 @@ export function valideLesReglages(brut: unknown, source = "settings.json"): Regl
     if (auDemarrage !== undefined) {
       if (typeof auDemarrage !== "boolean") throw new Error(`${ou}.auDemarrage : true ou false attendu.`);
       reglages.veille.auDemarrage = auDemarrage;
+    }
+  }
+
+  if (brut.notifications !== undefined) {
+    if (typeof brut.notifications !== "boolean") throw new Error(`${source}, "notifications" : true ou false attendu.`);
+    reglages.notifications = brut.notifications;
+  }
+
+  if (brut.discord !== undefined) {
+    const ou = `${source}, "discord"`;
+    if (!estUnObjet(brut.discord)) throw new Error(`${ou} : objet attendu.`);
+    refuseLesClesInconnues(brut.discord, Object.keys(REGLAGES_PAR_DEFAUT.discord), ou);
+    const { webhook } = brut.discord;
+    if (webhook !== undefined) {
+      const adresse = typeof webhook === "string" ? webhook.trim() : undefined;
+      if (adresse === undefined || (adresse !== "" && !estUnWebhookDiscord(adresse))) {
+        throw new Error(`${ou}.webhook : adresse https://discord.com/api/webhooks/... attendue, ou vide.`);
+      }
+      reglages.discord.webhook = adresse;
+    }
+  }
+
+  if (brut.club !== undefined) {
+    const ou = `${source}, "club"`;
+    if (!estUnObjet(brut.club)) throw new Error(`${ou} : objet attendu.`);
+    refuseLesClesInconnues(brut.club, Object.keys(REGLAGES_PAR_DEFAUT.club), ou);
+    const { comptes } = brut.club;
+    if (comptes !== undefined) {
+      if (!Array.isArray(comptes) || comptes.length > COMPTES_DU_CLUB_MAX) {
+        throw new Error(`${ou}.comptes : liste d'au plus ${COMPTES_DU_CLUB_MAX} pseudos stat.ink attendue.`);
+      }
+      const pseudos = comptes.map((compte) => {
+        // Un pseudo stat.ink (`@Gloup`) : lettres, chiffres, tiret bas.
+        const pseudo = typeof compte === "string" ? compte.trim().replace(/^@/, "") : "";
+        if (!/^[A-Za-z0-9_]{1,30}$/.test(pseudo)) {
+          throw new Error(`${ou}.comptes : "${String(compte)}" n'est pas un pseudo stat.ink (lettres, chiffres, _).`);
+        }
+        return pseudo;
+      });
+      reglages.club.comptes = [...new Set(pseudos)];
     }
   }
 

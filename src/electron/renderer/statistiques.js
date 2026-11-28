@@ -1,0 +1,858 @@
+/**
+ * Onglet « Statistiques » : ce que l'historique dit sur une periode, calcule
+ * par le processus principal (voir `src/statistiques.ts`), plus la rotation en
+ * cours et les comptes du club.
+ *
+ * Couleurs : la victoire et la defaite gardent celles de toute l'application
+ * (`--victoire`, `--defaite`) ; un taux de victoire se lit sur une echelle qui
+ * va de l'une a l'autre en passant par un gris neutre a 50 %. Les nombres
+ * restent dans la couleur du texte ; chaque graphique a sa table ou ses
+ * valeurs ecrites a cote.
+ */
+
+import { api, bandeau, cacheLesBandeaux, elements, messageDe } from "./elements.js";
+import { aLOuvertureDe, ongletCourant } from "./onglets.js";
+
+/** @typedef {import("../statistiquesHandler.ts").EcranDesStatistiques} Ecran */
+/** @typedef {import("../../statistiques.ts").Groupe} Groupe */
+/** @typedef {import("../../statistiques.ts").Moyennes} Moyennes */
+
+/** Parties au-dessous desquelles un taux n'est pas mis en avant. */
+const ECHANTILLON_MIN = 5;
+
+/** @type {string} */
+let periode = "30";
+
+/** Vrai quand l'historique a change depuis le dernier calcul. */
+let perime = true;
+
+/** Le club deja lu, garde le temps de l'ouverture. */
+/** @type {import("../statistiquesHandler.ts").CompteDuClub[] | undefined} */
+let clubLu;
+
+/**
+ * Un element, sa classe et son texte.
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} balise
+ * @param {string} [classe]
+ * @param {string} [texte]
+ * @returns {HTMLElementTagNameMap[K]}
+ */
+function el(balise, classe, texte) {
+  const element = document.createElement(balise);
+  if (classe) element.className = classe;
+  if (texte !== undefined) element.textContent = texte;
+  return element;
+}
+
+/** @param {number} nombre */
+const fr = (nombre) => nombre.toLocaleString("fr-FR");
+
+/** @param {number} partie @param {number} total */
+const pct = (partie, total) => (total === 0 ? "—" : `${Math.round((partie / total) * 100)} %`);
+
+/** @param {{ victoires: number; defaites: number }} g */
+const taux = (g) => (g.victoires + g.defaites === 0 ? undefined : g.victoires / (g.victoires + g.defaites));
+
+/**
+ * Couleur d'un taux de victoire : defaite (0) -> gris (0,5) -> victoire (1).
+ * @param {number | undefined} valeur
+ */
+function couleurDuTaux(valeur) {
+  if (valeur === undefined) return "transparent";
+  const ecart = Math.min(1, Math.abs(valeur - 0.5) * 2);
+  const pole = valeur >= 0.5 ? "var(--victoire)" : "var(--defaite)";
+  return `color-mix(in oklab, ${pole} ${Math.round(15 + ecart * 70)}%, var(--fond-panneau))`;
+}
+
+/**
+ * Une carte de l'ecran : un titre, une phrase qui dit ce qu'elle montre.
+ * @param {string} titre
+ * @param {string} [aide]
+ * @param {string} [classe]
+ */
+function carte(titre, aide, classe) {
+  const section = el("section", `stats__carte${classe ? ` ${classe}` : ""}`);
+  section.append(el("h3", "stats__titre", titre));
+  if (aide) section.append(el("p", "stats__aide", aide));
+  return section;
+}
+
+/**
+ * Une barre victoires/defaites, proportionnelle, avec le bilan au survol.
+ * @param {{ victoires: number; defaites: number; parties: number }} g
+ */
+function barreVD(g) {
+  const barre = el("span", "stats__barre-vd");
+  barre.title = `${g.victoires} victoires, ${g.defaites} défaites sur ${g.parties} parties`;
+  // Un segment vide n'est pas dessine : sa place de 2 px mentirait.
+  for (const [classe, nombre] of /** @type {const} */ ([
+    ["stats__barre-v", g.victoires],
+    ["stats__barre-d", g.defaites],
+  ])) {
+    if (nombre <= 0) continue;
+    const segment = el("span", classe);
+    segment.style.flexGrow = String(nombre);
+    barre.append(segment);
+  }
+  return barre;
+}
+
+/**
+ * Une table : en-tetes, puis des lignes de cellules (texte ou element).
+ * @param {string[]} entetes
+ * @param {(string | Node)[][]} lignes
+ * @param {{ numeriques?: number[] }} [options]
+ */
+function table(entetes, lignes, options = {}) {
+  const t = el("table", "stats__table");
+  const tete = el("tr");
+  entetes.forEach((entete, indice) => {
+    const th = el("th", options.numeriques?.includes(indice) ? "stats__nombre" : "", entete);
+    th.scope = "col";
+    tete.append(th);
+  });
+  t.append(el("thead"), el("tbody"));
+  /** @type {HTMLElement} */ (t.tHead).append(tete);
+  for (const ligne of lignes) {
+    const tr = el("tr");
+    ligne.forEach((cellule, indice) => {
+      const td = el("td", options.numeriques?.includes(indice) ? "stats__nombre" : "");
+      td.append(cellule);
+      tr.append(td);
+    });
+    /** @type {HTMLElement} */ (t.tBodies[0]).append(tr);
+  }
+  return t;
+}
+
+/** @param {Moyennes} m */
+const kam = (m) => `${fr(m.kill)}/${fr(m.assist)}/${fr(m.death)}`;
+
+/**
+ * Table d'un regroupement (mode, stage, arme, lobby), les plus joues d'abord.
+ * @param {Groupe[]} groupes
+ * @param {number} [max]
+ */
+function tableDeGroupes(groupes, max = 12) {
+  return table(
+    ["", "", "V-D", "%", "K/A/M", "Spé"],
+    groupes.slice(0, max).map((g) => {
+      const pourcentage = el("span", g.parties < ECHANTILLON_MIN ? "stats__faible" : "", pct(g.victoires, g.victoires + g.defaites));
+      if (g.parties < ECHANTILLON_MIN) pourcentage.title = `Moins de ${ECHANTILLON_MIN} parties : peu significatif`;
+      return [g.nom, barreVD(g), `${g.victoires}-${g.defaites}`, pourcentage, kam(g.moyennes), fr(g.moyennes.special)];
+    }),
+    { numeriques: [2, 3, 4, 5] },
+  );
+}
+
+/**
+ * Tuiles de chiffres cles.
+ * @param {[string, string, string?][]} tuiles libelle, valeur, precision
+ */
+function tuiles(tuiles) {
+  const rangee = el("div", "stats__tuiles");
+  for (const [libelle, valeur, precision] of tuiles) {
+    const tuile = el("div", "stats__tuile");
+    tuile.append(el("span", "stats__tuile-valeur", valeur), el("span", "stats__tuile-libelle", libelle));
+    if (precision) tuile.append(el("span", "stats__tuile-precision", precision));
+    rangee.append(tuile);
+  }
+  return rangee;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/**
+ * Courbe simple d'une serie de valeurs, avec ses points et leur valeur au
+ * survol. Une seule echelle ; `bornes` fixe l'axe (0-100 pour un pourcentage).
+ * @param {{ valeur: number; titre: string }[]} points
+ * @param {{ min: number; max: number; reference?: number; format: (v: number) => string }} axe
+ */
+function courbe(points, axe) {
+  const largeur = 560;
+  const hauteur = 140;
+  const marge = { gauche: 34, droite: 10, haut: 10, bas: 18 };
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${largeur} ${hauteur}`);
+  svg.setAttribute("class", "stats__courbe");
+  svg.setAttribute("role", "img");
+  const x = (/** @type {number} */ i) =>
+    marge.gauche + (points.length <= 1 ? 0 : (i / (points.length - 1)) * (largeur - marge.gauche - marge.droite));
+  const y = (/** @type {number} */ v) =>
+    marge.haut + (1 - (v - axe.min) / (axe.max - axe.min || 1)) * (hauteur - marge.haut - marge.bas);
+
+  for (const graduation of [axe.min, (axe.min + axe.max) / 2, axe.max]) {
+    const ligne = document.createElementNS(SVG, "line");
+    ligne.setAttribute("x1", String(marge.gauche));
+    ligne.setAttribute("x2", String(largeur - marge.droite));
+    ligne.setAttribute("y1", String(y(graduation)));
+    ligne.setAttribute("y2", String(y(graduation)));
+    ligne.setAttribute("class", graduation === axe.reference ? "stats__courbe-reference" : "stats__courbe-grille");
+    const texte = document.createElementNS(SVG, "text");
+    texte.setAttribute("x", String(marge.gauche - 6));
+    texte.setAttribute("y", String(y(graduation) + 4));
+    texte.setAttribute("class", "stats__courbe-graduation");
+    texte.textContent = axe.format(graduation);
+    svg.append(ligne, texte);
+  }
+  if (axe.reference !== undefined && ![axe.min, axe.max, (axe.min + axe.max) / 2].includes(axe.reference)) {
+    const ligne = document.createElementNS(SVG, "line");
+    ligne.setAttribute("x1", String(marge.gauche));
+    ligne.setAttribute("x2", String(largeur - marge.droite));
+    ligne.setAttribute("y1", String(y(axe.reference)));
+    ligne.setAttribute("y2", String(y(axe.reference)));
+    ligne.setAttribute("class", "stats__courbe-reference");
+    svg.append(ligne);
+  }
+
+  const trace = document.createElementNS(SVG, "polyline");
+  trace.setAttribute("points", points.map((p, i) => `${x(i)},${y(p.valeur)}`).join(" "));
+  trace.setAttribute("class", "stats__courbe-trace");
+  svg.append(trace);
+  points.forEach((p, i) => {
+    // Une cible plus large que le point, pour le survol.
+    const groupe = document.createElementNS(SVG, "g");
+    const cible = document.createElementNS(SVG, "circle");
+    cible.setAttribute("cx", String(x(i)));
+    cible.setAttribute("cy", String(y(p.valeur)));
+    cible.setAttribute("r", "10");
+    cible.setAttribute("class", "stats__courbe-cible");
+    const point = document.createElementNS(SVG, "circle");
+    point.setAttribute("cx", String(x(i)));
+    point.setAttribute("cy", String(y(p.valeur)));
+    point.setAttribute("r", "4");
+    point.setAttribute("class", "stats__courbe-point");
+    const titre = document.createElementNS(SVG, "title");
+    titre.textContent = p.titre;
+    groupe.append(cible, point, titre);
+    svg.append(groupe);
+  });
+  return svg;
+}
+
+/** @param {string} iso */
+const dateCourte = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+
+/** @param {string} iso */
+const heureCourte = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Un bouton qui ouvre une page stat.ink.
+ * @param {string} texte
+ * @param {string} url
+ */
+function lienStatink(texte, url) {
+  const bouton = el("button", "bouton--discret stats__lien", texte);
+  bouton.type = "button";
+  bouton.title = "Ouvrir sur stat.ink";
+  bouton.addEventListener("click", () => void api.openExternal(url).catch(() => {}));
+  return bouton;
+}
+
+/** @param {Ecran} ecran */
+function carteBilan(ecran) {
+  const { global, lobby, issues } = ecran.stats;
+  const c = carte(
+    "Bilan",
+    ecran.stats.du === undefined
+      ? "Aucune partie sur la période."
+      : `Du ${dateCourte(ecran.stats.du)} au ${dateCourte(ecran.stats.au ?? ecran.stats.du)}.`,
+    "stats__carte--large",
+  );
+  c.append(
+    tuiles([
+      ["parties", fr(global.parties), `${global.victoires} V · ${global.defaites} D`],
+      ["de victoires", pct(global.victoires, global.victoires + global.defaites)],
+      ["K/A/M par partie", kam(global.moyennes), `lobby : ${kam(lobby.tous)}`],
+      ["spéciaux par partie", fr(global.moyennes.special), `lobby : ${fr(lobby.tous.special)}`],
+      ["points d'encrage", fr(global.moyennes.inked), `lobby : ${fr(lobby.tous.inked)}`],
+      ...(lobby.rangDansLEquipe === undefined
+        ? []
+        : /** @type {[string, string, string][]} */ ([["rang moyen dans l'équipe", `${fr(lobby.rangDansLEquipe)}ᵉ`, "sur 4"]])),
+      ["victoires par KO", fr(issues.victoiresParKo), `défaites par KO : ${issues.defaitesParKo}`],
+      [
+        "parties serrées gagnées",
+        pct(issues.serrees.victoires, issues.serrees.parties),
+        `${issues.serrees.victoires} sur ${issues.serrees.parties}`,
+      ],
+      ...(issues.dureeMoyenne === undefined
+        ? []
+        : /** @type {[string, string][]} */ ([
+            ["durée moyenne", `${Math.floor(issues.dureeMoyenne / 60)} min ${String(issues.dureeMoyenne % 60).padStart(2, "0")}`],
+          ])),
+    ]),
+  );
+  return c;
+}
+
+/** @param {import("../../rotation.ts").CreneauDeRotation[]} creneaux */
+function carteRotation(creneaux) {
+  const c = carte("Rotation en cours", "Ce qui est en jeu, et ton bilan dans ce mode sur chaque stage (toute la base).", "stats__carte--large");
+  if (creneaux.length === 0) {
+    c.append(el("p", "stats__vide", "Rotation indisponible."));
+    return c;
+  }
+  const liste = el("div", "stats__rotation");
+  for (const creneau of creneaux) {
+    const bloc = el("div", "stats__creneau");
+    const maintenant = Date.now();
+    const enCours = Date.parse(creneau.debut) <= maintenant;
+    bloc.append(
+      el(
+        "p",
+        "stats__creneau-tete",
+        `${creneau.lobbyNom} · ${creneau.regleNom} · ${enCours ? `jusqu'à ${heureCourte(creneau.fin)}` : `à ${heureCourte(creneau.debut)}`}`,
+      ),
+    );
+    if (creneau.bilanDuMode !== undefined) {
+      bloc.append(
+        el(
+          "p",
+          "stats__creneau-mode",
+          `Dans ce mode : ${creneau.bilanDuMode.victoires}-${creneau.bilanDuMode.defaites} (${pct(creneau.bilanDuMode.victoires, creneau.bilanDuMode.victoires + creneau.bilanDuMode.defaites)})`,
+        ),
+      );
+    }
+    for (const stage of creneau.stages) {
+      const ligne = el("p", "stats__creneau-stage");
+      const bilan = stage.bilan;
+      const pastille = el("span", "stats__pastille");
+      pastille.style.background = couleurDuTaux(bilan === undefined ? undefined : taux(bilan));
+      ligne.append(
+        pastille,
+        el("span", "", stage.nom),
+        el(
+          "span",
+          "stats__creneau-bilan",
+          bilan === undefined ? "jamais joué" : `${bilan.victoires}-${bilan.defaites} · ${pct(bilan.victoires, bilan.victoires + bilan.defaites)}`,
+        ),
+      );
+      bloc.append(ligne);
+    }
+    if (!enCours) bloc.classList.add("stats__creneau--suivant");
+    liste.append(bloc);
+  }
+  c.append(liste);
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteGrille(ecran) {
+  const { modes, stages, cases } = ecran.stats.grille;
+  const c = carte(
+    "Mode × stage",
+    "Taux de victoire par combinaison : rose, ça coûte ; jaune, ça tient ; gris, à l'équilibre. Les cases pâles ont moins de 5 parties.",
+    "stats__carte--large",
+  );
+  if (cases.length === 0) {
+    c.append(el("p", "stats__vide", "Pas assez de parties."));
+    return c;
+  }
+  const parCle = new Map(cases.map((g) => [g.cle, g]));
+  const t = el("table", "stats__grille");
+  const tete = el("tr");
+  tete.append(el("th"));
+  for (const mode of modes) {
+    const th = el("th", "", mode.nom);
+    th.scope = "col";
+    tete.append(th);
+  }
+  t.append(tete);
+  for (const stage of stages) {
+    const tr = el("tr");
+    const th = el("th", "", stage.nom);
+    th.scope = "row";
+    tr.append(th);
+    for (const mode of modes) {
+      const g = parCle.get(`${mode.cle}|${stage.cle}`);
+      const td = el("td", "stats__case", g === undefined ? "" : `${g.victoires}-${g.defaites}`);
+      if (g !== undefined) {
+        td.style.background = couleurDuTaux(taux(g));
+        if (g.parties < ECHANTILLON_MIN) td.classList.add("stats__case--faible");
+        td.title = `${mode.nom} — ${stage.nom} : ${g.victoires} V, ${g.defaites} D (${pct(g.victoires, g.victoires + g.defaites)}), K/A/M ${kam(g.moyennes)}`;
+      }
+      tr.append(td);
+    }
+    t.append(tr);
+  }
+  c.append(t);
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteSeries(ecran) {
+  const series = ecran.stats.series.filter((s) => s.parties >= 3).slice(-30);
+  const c = carte(
+    "Série après série",
+    "Chaque point est une série (3 parties au moins, séparées de moins de 30 min). Survole un point pour son détail.",
+    "stats__carte--large",
+  );
+  if (series.length < 2) {
+    c.append(el("p", "stats__vide", "Il faut au moins deux séries de 3 parties."));
+    return c;
+  }
+  const titre = (/** @type {typeof series[number]} */ s) =>
+    `${dateCourte(s.debut)} ${heureCourte(s.debut)} · ${s.parties} parties · ${s.victoires} V / ${s.defaites} D · K/A/M ${kam(s.moyennes)} · ${fr(s.moyennes.special)} spé`;
+  c.append(el("p", "stats__sous-titre", "% de victoires"));
+  c.append(
+    courbe(
+      series.map((s) => ({ valeur: (s.victoires / Math.max(1, s.victoires + s.defaites)) * 100, titre: titre(s) })),
+      { min: 0, max: 100, reference: 50, format: (v) => `${Math.round(v)}` },
+    ),
+  );
+  const morts = series.map((s) => s.moyennes.death);
+  c.append(el("p", "stats__sous-titre", "Morts par partie"));
+  c.append(
+    courbe(
+      series.map((s) => ({ valeur: s.moyennes.death, titre: titre(s) })),
+      { min: 0, max: Math.max(1, Math.ceil(Math.max(...morts))), format: (v) => fr(Math.round(v * 10) / 10) },
+    ),
+  );
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteFatigue(ecran) {
+  const { parRang, parHeure } = ecran.stats.fatigue;
+  const c = carte("Fatigue", "Ton taux de victoire selon la place de la partie dans la série, et selon l'heure.");
+  c.append(tableDeGroupes(parRang));
+  const heures = el("div", "stats__heures");
+  const max = Math.max(1, ...parHeure.map((g) => g.parties));
+  for (const g of parHeure) {
+    const colonne = el("div", "stats__heure");
+    const barre = el("span", "stats__heure-barre");
+    barre.style.height = `${Math.round((g.parties / max) * 100)}%`;
+    barre.style.background = couleurDuTaux(taux(g));
+    colonne.title = `${g.nom} : ${g.parties} parties, ${g.victoires} V / ${g.defaites} D (${pct(g.victoires, g.victoires + g.defaites)})`;
+    colonne.append(barre, el("span", "stats__heure-libelle", g.cle));
+    heures.append(colonne);
+  }
+  if (parHeure.length > 0) {
+    c.append(el("p", "stats__sous-titre", "Par heure de début (hauteur : parties ; couleur : taux de victoire)"), heures);
+  }
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteAdversaires(ecran) {
+  const armes = ecran.stats.armesAdverses.filter((a) => a.parties >= ECHANTILLON_MIN);
+  const c = carte(
+    "Face à quoi tu perds",
+    `Armes adverses rencontrées au moins ${ECHANTILLON_MIN} fois, de ton plus faible taux de victoire au meilleur.`,
+  );
+  if (armes.length === 0) {
+    c.append(el("p", "stats__vide", "Pas assez de parties."));
+    return c;
+  }
+  const triees = [...armes].sort((a, b) => a.victoires / a.parties - b.victoires / b.parties).slice(0, 10);
+  c.append(
+    table(
+      ["Arme", "", "Parties", "%"],
+      triees.map((a) => [
+        a.nom,
+        barreVD({ victoires: a.victoires, defaites: a.parties - a.victoires, parties: a.parties }),
+        String(a.parties),
+        pct(a.victoires, a.parties),
+      ]),
+      { numeriques: [2, 3] },
+    ),
+  );
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteRecords(ecran) {
+  const { records } = ecran.stats;
+  const c = carte("Records", `Plus longue série de victoires : ${records.plusLongueSerieDeVictoires}.`);
+  /** @type {(string | Node)[][]} */
+  const lignes = [];
+  for (const [cle, libelle] of /** @type {const} */ ([
+    ["kill", "Kills"],
+    ["assist", "Assistances"],
+    ["special", "Spéciaux"],
+    ["inked", "Points d'encrage"],
+  ])) {
+    const record = records[cle];
+    if (record === undefined) continue;
+    lignes.push([
+      libelle,
+      fr(record.valeur),
+      `${record.mode} · ${record.stage}${record.date === undefined ? "" : ` · ${dateCourte(record.date)}`}`,
+      lienStatink("stat.ink", record.url),
+    ]);
+  }
+  if (lignes.length > 0) c.append(table(["", "", "", ""], lignes, { numeriques: [1] }));
+  if (records.medailles.length > 0) {
+    c.append(el("p", "stats__sous-titre", "Médailles les plus gagnées"));
+    const liste = el("ul", "stats__medailles");
+    for (const medaille of records.medailles) liste.append(el("li", "", `${medaille.nom} × ${medaille.nombre}`));
+    c.append(liste);
+  }
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteRang(ecran) {
+  const points = ecran.stats.rang;
+  const c = carte("Rang et puissance", "Ton rang anarchie après chaque partie, et ta puissance X en Match X.");
+  if (points.length === 0) {
+    c.append(el("p", "stats__vide", "stat.ink n'a transmis ni rang ni puissance sur la période."));
+    return c;
+  }
+  const dernierRang = points.findLast((p) => p.rang !== undefined);
+  const x = points.filter((p) => p.xPower !== undefined);
+  c.append(
+    tuiles([
+      ...(dernierRang?.rang === undefined
+        ? []
+        : /** @type {[string, string, string][]} */ ([["rang actuel", dernierRang.rang, dateCourte(dernierRang.date)]])),
+      ...(x.length === 0
+        ? []
+        : /** @type {[string, string, string][]} */ ([
+            ["puissance X", fr(/** @type {number} */ (x.at(-1)?.xPower)), `max : ${fr(Math.max(...x.map((p) => /** @type {number} */ (p.xPower))))}`],
+          ])),
+    ]),
+  );
+  if (x.length >= 2) {
+    const valeurs = x.map((p) => /** @type {number} */ (p.xPower));
+    const min = Math.floor(Math.min(...valeurs) / 50) * 50;
+    const max = Math.ceil(Math.max(...valeurs) / 50) * 50;
+    c.append(
+      courbe(
+        x.slice(-60).map((p) => ({ valeur: /** @type {number} */ (p.xPower), titre: `${dateCourte(p.date)} ${heureCourte(p.date)} : ${fr(/** @type {number} */ (p.xPower))}` })),
+        { min, max: max === min ? min + 50 : max, format: (v) => fr(Math.round(v)) },
+      ),
+    );
+  }
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteCoequipiers(ecran) {
+  const c = carte("Coéquipiers", "Les joueurs avec qui tu as joué au moins 3 fois, dans ton équipe.");
+  const liste = ecran.stats.coequipiers.slice(0, 12);
+  if (liste.length === 0) {
+    c.append(el("p", "stats__vide", "Personne n'a joué 3 fois avec toi sur la période."));
+    return c;
+  }
+  c.append(
+    table(
+      ["", "", "Parties", "V-D", "%"],
+      liste.map((j) => [j.nom, barreVD(j), String(j.parties), `${j.victoires}-${j.defaites}`, pct(j.victoires, j.victoires + j.defaites)]),
+      { numeriques: [2, 3, 4] },
+    ),
+  );
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteLobby(ecran) {
+  const { moi, tous } = ecran.stats.lobby;
+  const c = carte("Ta place dans le lobby", "Tes moyennes par partie, face à celles des huit joueurs (toi compris).");
+  c.append(
+    table(
+      ["", "Toi", "Lobby", "Écart"],
+      /** @type {[keyof Moyennes, string][]} */ ([
+        ["kill", "Kills"],
+        ["assist", "Assistances"],
+        ["death", "Morts"],
+        ["special", "Spéciaux"],
+        ["inked", "Encrage"],
+      ]).map(([cle, libelle]) => {
+        const ecart = Math.round((moi[cle] - tous[cle]) * 10) / 10;
+        return [libelle, fr(moi[cle]), fr(tous[cle]), `${ecart > 0 ? "+" : ""}${fr(ecart)}`];
+      }),
+      { numeriques: [1, 2, 3] },
+    ),
+  );
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteObjectifs(ecran) {
+  const c = carte(
+    "Objectifs par arme",
+    "Série après série, la part des parties où tous tes objectifs (réglages) sont tenus.",
+  );
+  const lignes = ecran.objectifs.slice(-15);
+  if (lignes.length === 0) {
+    c.append(el("p", "stats__vide", "Aucun objectif réglé, ou aucune partie jouée avec une arme qui en a."));
+    return c;
+  }
+  c.append(
+    table(
+      ["Série", "", "Tenus", "%"],
+      lignes.reverse().map((l) => [
+        `${dateCourte(l.debut)} ${heureCourte(l.debut)}`,
+        barreVD({ victoires: l.tenues, defaites: l.jugees - l.tenues, parties: l.jugees }),
+        `${l.tenues} / ${l.jugees}`,
+        pct(l.tenues, l.jugees),
+      ]),
+      { numeriques: [2, 3] },
+    ),
+  );
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteSessions(ecran) {
+  const { equipesAdverses, ressentis } = ecran.sessions;
+  const c = carte("Sessions enregistrées", "Tirées de tes sessions (toutes périodes) : équipes adverses nommées et ressentis saisis.");
+  if (equipesAdverses.length > 0) {
+    c.append(el("p", "stats__sous-titre", "Contre chaque équipe"));
+    c.append(
+      table(
+        ["Équipe", "", "Sessions", "Manches"],
+        equipesAdverses.slice(0, 12).map((e) => [
+          e.nom,
+          barreVD({ victoires: e.victoires, defaites: e.defaites, parties: e.victoires + e.defaites }),
+          String(e.sessions),
+          `${e.victoires}-${e.defaites}`,
+        ]),
+        { numeriques: [2, 3] },
+      ),
+    );
+  }
+  if (ressentis.length > 0) {
+    c.append(el("p", "stats__sous-titre", "Ressenti et résultat"));
+    const liste = el("ul", "stats__ressentis");
+    for (const r of ressentis.slice(0, 10)) {
+      const li = el("li");
+      li.append(
+        el("span", "stats__ressenti-tete", `${dateCourte(r.date)}${r.nom ? ` · ${r.nom}` : ""} · ${r.victoires}-${r.defaites}`),
+        el("span", "stats__ressenti-texte", r.ressenti),
+      );
+      liste.append(li);
+    }
+    c.append(liste);
+  }
+  if (equipesAdverses.length === 0 && ressentis.length === 0) {
+    c.append(el("p", "stats__vide", "Aucune équipe adverse ni ressenti saisi dans tes sessions."));
+  }
+  return c;
+}
+
+/** @param {Ecran} ecran */
+function carteSalmon(ecran) {
+  const s = ecran.stats.salmon;
+  const c = carte("Salmon Run", "Réussi : toutes les vagues passées (3, ou 5 en Extra-Bonus).", "stats__carte--large");
+  if (s.jobs === 0) {
+    c.append(el("p", "stats__vide", "Aucun Salmon Run sur la période."));
+    return c;
+  }
+  c.append(
+    tuiles([
+      ["Salmon Run", fr(s.jobs), `${s.reussis} réussis`],
+      ["de réussite", pct(s.reussis, s.jobs)],
+      ["œufs d'or rapportés", fr(s.oeufs), `équipe : ${fr(s.oeufsDEquipe)}`],
+      ["sauvetages", fr(s.sauvetages), `secouru : ${fr(s.secouru)}`],
+      ["boss vaincus", fr(s.boss)],
+    ]),
+  );
+  /** @param {import("../../statistiques.ts").GroupeSalmon[]} groupes */
+  const tableSalmon = (groupes) =>
+    table(
+      ["", "", "Parties", "%", "Vagues", "Œufs"],
+      groupes.slice(0, 10).map((g) => [
+        g.nom,
+        barreVD({ victoires: g.reussis, defaites: g.jobs - g.reussis, parties: g.jobs }),
+        String(g.jobs),
+        pct(g.reussis, g.jobs),
+        fr(g.vagues),
+        fr(g.oeufs),
+      ]),
+      { numeriques: [2, 3, 4, 5] },
+    );
+  const colonnes = el("div", "stats__colonnes");
+  const parCarte = el("div");
+  parCarte.append(el("p", "stats__sous-titre", "Par carte"), tableSalmon(s.parStage));
+  const parArme = el("div");
+  parArme.append(el("p", "stats__sous-titre", "Par arme reçue"), tableSalmon(s.parArme));
+  colonnes.append(parCarte, parArme);
+  c.append(colonnes);
+  return c;
+}
+
+/** La carte du club : lue a la demande, la lecture coute un appel par compte. */
+function carteClub() {
+  const c = carte("Club", "Les comptes stat.ink du club (réglages), sur leurs 100 derniers matchs.");
+  const corps = el("div");
+  const bouton = el("button", "bouton--discret", clubLu === undefined ? "Comparer les comptes du club" : "Relire");
+  bouton.type = "button";
+  const remplis = (/** @type {import("../statistiquesHandler.ts").CompteDuClub[]} */ comptes) => {
+    if (comptes.length === 0) {
+      corps.replaceChildren(el("p", "stats__vide", "Aucun compte du club dans les réglages (« Comptes du club »)."));
+      bouton.hidden = true;
+      return;
+    }
+    corps.replaceChildren(
+      table(
+        ["Compte", "", "V-D", "%", "K/A/M", "Mode", "Arme"],
+        comptes.map((compte) =>
+          compte.global === undefined
+            ? [compte.compte, "", "", "", "", compte.erreur ?? "", ""]
+            : [
+                compte.compte,
+                barreVD(compte.global),
+                `${compte.global.victoires}-${compte.global.defaites}`,
+                pct(compte.global.victoires, compte.global.victoires + compte.global.defaites),
+                kam(compte.global.moyennes),
+                compte.modePrefere ?? "",
+                compte.armePreferee ?? "",
+              ],
+        ),
+        { numeriques: [2, 3, 4] },
+      ),
+    );
+  };
+  bouton.addEventListener("click", () => {
+    bouton.disabled = true;
+    corps.replaceChildren(el("p", "stats__vide", "Lecture sur stat.ink…"));
+    void api
+      .statistiquesClub(clubLu !== undefined)
+      .then((comptes) => {
+        clubLu = comptes;
+        remplis(comptes);
+        bouton.textContent = "Relire";
+      })
+      .catch((erreur) => corps.replaceChildren(el("p", "stats__erreur", messageDe(erreur))))
+      .finally(() => {
+        bouton.disabled = false;
+      });
+  });
+  if (clubLu !== undefined) remplis(clubLu);
+  c.append(bouton, corps);
+  return c;
+}
+
+/**
+ * Compose l'ecran.
+ * @param {Ecran} ecran
+ */
+function affiche(ecran) {
+  const { stats } = ecran;
+  const cartes = [carteBilan(ecran)];
+  const rotation = carte("Rotation en cours", undefined, "stats__carte--large");
+  rotation.append(el("p", "stats__vide", "Lecture de la rotation…"));
+  cartes.push(rotation);
+
+  const parMode = carte("Par mode");
+  parMode.append(tableDeGroupes(stats.parMode));
+  const parStage = carte("Par stage");
+  parStage.append(tableDeGroupes(stats.parStage, 25));
+  const parArme = carte("Par arme");
+  parArme.append(tableDeGroupes(stats.parArme));
+  const parLobby = carte("Par lobby");
+  parLobby.append(tableDeGroupes(stats.parLobby));
+
+  cartes.push(
+    parMode,
+    parStage,
+    carteGrille(ecran),
+    carteSeries(ecran),
+    parArme,
+    parLobby,
+    carteFatigue(ecran),
+    carteAdversaires(ecran),
+    carteLobby(ecran),
+    carteRecords(ecran),
+    carteRang(ecran),
+    carteCoequipiers(ecran),
+    carteObjectifs(ecran),
+    carteClub(),
+    carteSessions(ecran),
+    carteSalmon(ecran),
+  );
+  elements.statsContenu.replaceChildren(...cartes);
+
+  void api
+    .statistiquesRotation()
+    .then((creneaux) => rotation.replaceWith(carteRotation(creneaux)))
+    .catch((erreur) => {
+      rotation.replaceChildren(el("h3", "stats__titre", "Rotation en cours"), el("p", "stats__erreur", `splatoon3.ink injoignable : ${messageDe(erreur)}`));
+    });
+}
+
+/** Calcule et affiche ; l'etat dit ce qui se passe. */
+let calculEnCours = Promise.resolve();
+function charge() {
+  perime = false;
+  calculEnCours = calculEnCours
+    .then(() => api.statistiques(periode))
+    .then((ecran) => {
+      affiche(ecran);
+      afficheLEtat(ecran.matchsGardes);
+    })
+    .catch((erreur) => {
+      elements.statsContenu.replaceChildren(el("p", "stats__erreur", messageDe(erreur)));
+    });
+}
+
+/** Dernier nombre de matchs connu, pour l'etat. */
+let matchsConnus = 0;
+
+/** @param {number} [matchs] */
+function afficheLEtat(matchs) {
+  if (matchs !== undefined) matchsConnus = matchs;
+  void api
+    .historiqueListe(1)
+    .then(({ synchro }) => {
+      if (synchro.import !== undefined) {
+        elements.statsEtat.textContent = `Récupération : page ${synchro.import.page}, ${fr(synchro.import.matchs)} matchs lus…`;
+      } else if (synchro.erreur !== undefined) {
+        elements.statsEtat.textContent = synchro.erreur;
+      } else {
+        elements.statsEtat.textContent =
+          `${fr(matchsConnus)} matchs dans la base` +
+          (synchro.importFini === undefined ? "" : ` · tout récupéré le ${dateCourte(synchro.importFini.date)}`);
+      }
+      elements.boutonStatsImporter.disabled = synchro.enCours;
+      // Une relecture vient de finir sous nos yeux : on recalcule.
+      if (!synchro.enCours && perime && ongletCourant() === "statistiques") charge();
+    })
+    .catch(() => {});
+}
+
+elements.statsPeriodes.addEventListener("click", (evenement) => {
+  const bouton = /** @type {HTMLElement} */ (evenement.target).closest("button");
+  const choisie = bouton?.dataset["periode"];
+  if (choisie === undefined) return;
+  periode = choisie;
+  for (const autre of elements.statsPeriodes.querySelectorAll("button")) {
+    autre.setAttribute("aria-checked", String(autre === bouton));
+  }
+  charge();
+});
+
+elements.boutonStatsImporter.addEventListener("click", () => {
+  elements.boutonStatsImporter.disabled = true;
+  void api
+    .historiqueImporteTout()
+    .then(charge)
+    .catch((erreur) => {
+      elements.statsEtat.textContent = messageDe(erreur);
+    });
+});
+
+elements.boutonStatsCsv.addEventListener("click", () => {
+  cacheLesBandeaux();
+  void api
+    .historiqueExporteCsv()
+    .then((chemin) => {
+      if (chemin !== undefined) bandeau(elements.succes, `Historique exporté : ${chemin}`);
+    })
+    .catch((erreur) => bandeau(elements.erreur, messageDe(erreur)));
+});
+
+// L'historique change : l'etat suit tout de suite, le calcul a la prochaine
+// ouverture (ou maintenant si l'onglet est ouvert et qu'aucune recuperation ne tourne).
+api.onHistoriqueProgress(() => {
+  perime = true;
+  if (ongletCourant() === "statistiques") afficheLEtat();
+});
+
+aLOuvertureDe("statistiques", () => {
+  if (perime) charge();
+  else afficheLEtat();
+});

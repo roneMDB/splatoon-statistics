@@ -349,3 +349,19 @@ export async function deleteSession(
 ): Promise<void> {
   await rm(await cheminDeSession(path, outDir));
 }
+
+/**
+ * La session du meme type jouee juste avant celle de `chemin`, pour comparer
+ * l'une a l'autre. Sans type, ou sans session plus ancienne, rien.
+ */
+export function precedenteDuMemeType(
+  sessions: readonly SessionSummary[],
+  chemin: string,
+): SessionSummary | undefined {
+  const courante = sessions.find((session) => session.path === chemin);
+  if (courante?.type === undefined) return undefined;
+  const debut = Date.parse(courante.window.from);
+  return sessions
+    .filter((session) => session.type === courante.type && Date.parse(session.window.from) < debut)
+    .sort((a, b) => Date.parse(b.window.from) - Date.parse(a.window.from))[0];
+}

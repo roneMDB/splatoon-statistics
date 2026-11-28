@@ -7,6 +7,6 @@
  */
 
 /** Sections disponibles, dans l'ordre ou elles apparaissent au document. */
-export const SECTIONS = ["courbe", "role", "modes", "scouting"] as const;
+export const SECTIONS = ["courbe", "role", "modes", "scouting", "progression"] as const;
 
 export type SectionCompteRendu = (typeof SECTIONS)[number];

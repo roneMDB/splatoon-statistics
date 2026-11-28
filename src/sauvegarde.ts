@@ -14,7 +14,8 @@
  */
 
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readdir, readFile, rename, stat, utimes, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 /** Dossiers de Google Drive pour ordinateur, selon la langue du systeme. */
@@ -95,8 +96,33 @@ async function copieSiChange(source: string, cible: string): Promise<boolean> {
   return true;
 }
 
+/** Nom de la copie de l'historique des parties dans la sauvegarde. */
+export const HISTORIQUE_DANS_LA_SAUVEGARDE = "historique.sqlite";
+
 /**
- * Sauvegarde `settings.json` et les sessions. Le cache des resumes
+ * Copie l'instantane de l'historique s'il differe de la sauvegarde. Un
+ * instantane est un fichier neuf a chaque fois : sa date ne dit rien, on
+ * compare le contenu (quelques Mo).
+ */
+async function copieLHistorique(exporte: (chemin: string) => void | Promise<void>, cible: string): Promise<boolean> {
+  const dossier = await mkdtemp(join(tmpdir(), "splatoon-historique-"));
+  try {
+    const instantane = join(dossier, HISTORIQUE_DANS_LA_SAUVEGARDE);
+    await exporte(instantane);
+    const nouveau = await readFile(instantane);
+    const ancien = await readFile(cible).catch(() => undefined);
+    if (ancien !== undefined && ancien.equals(nouveau)) return false;
+    const temporaire = join(dirname(cible), `.${basename(cible)}.partiel`);
+    await copyFile(instantane, temporaire);
+    await rename(temporaire, cible);
+    return true;
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Sauvegarde `settings.json`, les sessions et l'historique des parties. Le cache des resumes
  * (`.resumes.json`) et tout fichier cache sont laisses : ils se reconstruisent.
  * Un `cheminReglages` vide (tests) ou un fichier absent n'est pas une erreur.
  */
@@ -104,6 +130,8 @@ export async function sauvegarde(options: {
   destination: Destination;
   cheminReglages: string;
   dossierSessions: string;
+  /** Ecrit une copie de l'historique des parties a ce chemin. Absent : pas d'historique. */
+  exporteLHistorique?: (chemin: string) => void | Promise<void>;
 }): Promise<BilanDeSauvegarde> {
   const { destination } = options;
   if (destination.racineAttendue !== undefined && !existsSync(destination.racineAttendue)) {
@@ -131,6 +159,10 @@ export async function sauvegarde(options: {
   for (const nom of noms.sort()) {
     if (!nom.endsWith(".json") || nom.startsWith(".")) continue;
     compte(await copieSiChange(join(options.dossierSessions, nom), join(dossierDesSessions, nom)));
+  }
+
+  if (options.exporteLHistorique !== undefined) {
+    compte(await copieLHistorique(options.exporteLHistorique, join(destination.chemin, HISTORIQUE_DANS_LA_SAUVEGARDE)));
   }
 
   return { date: new Date().toISOString(), destination: destination.chemin, copies, inchanges };
@@ -162,6 +194,7 @@ export type OptionsDeLaSauvegarde = {
   destination: Destination;
   cheminReglages: string;
   dossierSessions: string;
+  exporteLHistorique?: (chemin: string) => void | Promise<void>;
   fichierDEtat?: string;
   /** Delai qui regroupe les ecritures rapprochees en une seule copie. */
   delaiMs?: number;

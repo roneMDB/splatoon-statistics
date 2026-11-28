@@ -67,3 +67,39 @@ export type StatinkBattle = {
   their_team_members: StatinkTeamMember[] | null;
   [extra: string]: unknown;
 };
+
+/** Un joueur d'un Salmon Run. */
+export type StatinkSalmonPlayer = {
+  me: boolean;
+  name: string | null;
+  number: string | null;
+  weapons: KeyedName[] | null;
+  golden_eggs: number | null;
+  golden_assist: number | null;
+  power_eggs: number | null;
+  rescue: number | null;
+  rescued: number | null;
+  defeat_boss: number | null;
+  disconnected: boolean;
+  [extra: string]: unknown;
+};
+
+/** Un Salmon Run tel que stat.ink le rend (`/@<user>/salmon3.json`). */
+export type StatinkSalmon = {
+  id: string;
+  uuid: string;
+  url: string;
+  private: boolean;
+  big_run: boolean;
+  eggstra_work: boolean;
+  stage: KeyedName | null;
+  danger_rate: number | null;
+  /** Vagues reussies : 3 (5 en Extra-Bonus) pour un succes. */
+  clear_waves: number | null;
+  golden_eggs: number | null;
+  power_eggs: number | null;
+  players: StatinkSalmonPlayer[] | null;
+  start_at: StatinkTime | null;
+  end_at: StatinkTime | null;
+  [extra: string]: unknown;
+};

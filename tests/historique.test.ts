@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { derniereSerie, ouvreLHistorique, type PartieDeLHistorique } from "../src/historique.ts";
-import type { StatinkBattle } from "../src/statink/types.ts";
+import { derniereSerie, jobReussi, ouvreLHistorique, type PartieDeLHistorique } from "../src/historique.ts";
+import type { StatinkBattle, StatinkSalmon } from "../src/statink/types.ts";
 import type { PartieDuPilote } from "../src/veille.ts";
 
 const URL_A = "https://stat.ink/@Gloup/spl3/70be16aa-629d-47bd-973b-fc4fe45beacb";
@@ -148,6 +148,85 @@ describe("historique", () => {
     const page = historique.liste(1);
     expect(page.parties).toHaveLength(1);
     expect(page.serie.map((partie) => partie.id)).toEqual(["u-3", "u-2", "u-1"]);
+  });
+});
+
+describe("historique : chiffres, filtres, Salmon Run", () => {
+  function job(complement: Partial<StatinkSalmon> = {}): StatinkSalmon {
+    return {
+      id: "7b21d499-7a65-49d2-8fa2-ed4a61e0f705",
+      uuid: "j-1",
+      url: "https://stat.ink/@Gloup/salmon3/7b21d499-7a65-49d2-8fa2-ed4a61e0f705",
+      private: false,
+      big_run: false,
+      eggstra_work: false,
+      stage: { key: "dam", name: { en_US: "Spawning Grounds" } },
+      danger_rate: 100,
+      clear_waves: 3,
+      golden_eggs: 120,
+      power_eggs: 4000,
+      players: [
+        { me: false, name: "x", number: "1", weapons: [], golden_eggs: 9, golden_assist: 0, power_eggs: 1, rescue: 0, rescued: 0, defeat_boss: 0, disconnected: false },
+        { me: true, name: "moi", number: "2", weapons: [], golden_eggs: 31, golden_assist: 0, power_eggs: 1, rescue: 0, rescued: 0, defeat_boss: 0, disconnected: false },
+      ],
+      start_at: { time: 1_795_812_500, iso8601: "" },
+      end_at: null,
+      ...complement,
+    };
+  }
+
+  test("une partie relue porte ses chiffres, son lobby et son arme", () => {
+    const historique = ouvre();
+    historique.enregistreDeStatink([
+      deStatink({ kill: 7, assist: 2, death: 3, special: 4, inked: 1105, weapon: { key: "nzap85", name: { en_US: "N-ZAP '85" } } }),
+    ]);
+    expect(historique.liste(1).parties[0]).toMatchObject({
+      lobby: "Match anarchie (ouvert)",
+      chiffres: { kill: 7, assist: 2, death: 3, special: 4, inked: 1105 },
+    });
+    expect(historique.liste(1).parties[0]?.arme).toBeDefined();
+  });
+
+  test("un Salmon Run relu : reussi ou non selon ses vagues, avec ses oeufs", () => {
+    const historique = ouvre();
+    historique.enregistreLesJobs([job(), job({ uuid: "j-2", clear_waves: 2, start_at: { time: 1_795_812_000, iso8601: "" } })]);
+    expect(historique.liste(10).parties).toMatchObject([
+      { nature: "job", id: "j-1", resultat: "Clear", stage: "Spawning Grounds", chiffres: { oeufs: 31, vagues: 3 } },
+      { nature: "job", id: "j-2", resultat: "Defeat" },
+    ]);
+    expect(historique.jobs().map((j) => j.uuid)).toEqual(["j-2", "j-1"]);
+    expect(jobReussi({ clear_waves: 3, eggstra_work: true })).toBe(false);
+  });
+
+  test("les filtres : regle, resultat, echecs, jour ; la serie n'en tient pas compte", () => {
+    const historique = ouvre();
+    historique.enregistreDeStatink([
+      deStatink(),
+      deStatink({ uuid: "u-perdu", id: "6bc680f8-42f6-4e9d-a404-d997ca2b163e", result: "lose", rule: { key: "yagura" }, start_at: { time: 1_795_811_000, iso8601: "" } }),
+    ]);
+    historique.enregistreDeLaVeille({ nature: "battle", id: "u-echec", debut: 1_795_810_000, statut: "echec", message: "x" });
+    historique.enregistreLesJobs([job()]);
+
+    expect(historique.liste(10, { regle: "yagura" }).parties.map((p) => p.id)).toEqual(["u-perdu"]);
+    expect(historique.liste(10, { regle: "salmon" }).parties.map((p) => p.id)).toEqual(["j-1"]);
+    expect(historique.liste(10, { resultat: "victoire" }).parties.map((p) => p.id)).toEqual(["j-1", DU_PILOTE.id]);
+    expect(historique.liste(10, { echecs: true })).toMatchObject({ total: 1, parties: [{ id: "u-echec" }] });
+    const jour = new Date(1_795_811_514 * 1000);
+    const cle = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, "0")}-${String(jour.getDate()).padStart(2, "0")}`;
+    expect(historique.liste(10, { jour: cle }).total).toBeGreaterThanOrEqual(2);
+    expect(historique.liste(10, { jour: "2001-01-01" }).total).toBe(0);
+    expect(historique.liste(1, { regle: "yagura" }).serie.length).toBe(4);
+  });
+
+  test("les matchs gardes, du plus ancien au plus recent, depuis une date", () => {
+    const historique = ouvre();
+    historique.enregistreDeStatink([
+      deStatink(),
+      deStatink({ uuid: "u-ancien", id: "6bc680f8-42f6-4e9d-a404-d997ca2b163e", start_at: { time: 1_000, iso8601: "" } }),
+    ]);
+    expect(historique.matchs().map((m) => m.uuid)).toEqual(["u-ancien", DU_PILOTE.id]);
+    expect(historique.matchs(2_000).map((m) => m.uuid)).toEqual([DU_PILOTE.id]);
+    expect(historique.toutes()).toHaveLength(2);
   });
 });
 

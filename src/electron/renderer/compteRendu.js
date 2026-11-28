@@ -38,6 +38,7 @@ export function cacheLeCompteRendu() {
   elements.compteRenduApercu.hidden = true;
   elements.compteRenduOnglets.hidden = true;
   elements.boutonCopier.disabled = true;
+  elements.boutonDiscord.disabled = true;
 }
 
 /**
@@ -80,6 +81,7 @@ elements.boutonGenerer.addEventListener("click", async () => {
     elements.compteRenduOnglets.hidden = false;
     montreLOnglet("apercu");
     elements.boutonCopier.disabled = false;
+    elements.boutonDiscord.disabled = false;
   } catch (erreur) {
     cacheLeCompteRendu();
     bandeau(elements.erreur, messageDe(erreur));
@@ -192,5 +194,31 @@ elements.boutonDossierPlanches.addEventListener("click", async () => {
     bandeau(elements.erreur, messageDe(erreur));
   } finally {
     elements.boutonDossierPlanches.disabled = false;
+  }
+});
+
+// Le bouton n'existe que si un webhook est regle (lu au demarrage).
+void api
+  .readSettings()
+  .then(({ actifs }) => {
+    elements.boutonDiscord.hidden = actifs.discord.webhook === "";
+  })
+  .catch(() => {});
+
+elements.boutonDiscord.addEventListener("click", async () => {
+  cacheLesBandeaux();
+  const texte = elements.compteRenduTexte.value;
+  const planche = etat.cheminPlancheCourante !== undefined;
+  elements.boutonDiscord.disabled = true;
+  try {
+    const messages = await api.discordEnvoie({ texte, planche });
+    bandeau(
+      elements.succes,
+      `Envoyé sur Discord (${messages} message${messages > 1 ? "s" : ""}${planche ? ", planche comprise" : ""}).`,
+    );
+  } catch (erreur) {
+    bandeau(elements.erreur, messageDe(erreur));
+  } finally {
+    elements.boutonDiscord.disabled = texte === "";
   }
 });

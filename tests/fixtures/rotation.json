@@ -1,0 +1,292 @@
+{
+ "data": {
+  "regularSchedules": {
+   "nodes": [
+    {
+     "startTime": "2026-11-28T16:00:00Z",
+     "endTime": "2026-11-28T18:00:00Z",
+     "regularMatchSetting": {
+      "__isVsSetting": "RegularMatchSetting",
+      "__typename": "RegularMatchSetting",
+      "vsStages": [
+       {
+        "vsStageId": 4,
+        "name": "Undertow Spillway"
+       },
+       {
+        "vsStageId": 10,
+        "name": "Hammerhead Bridge"
+       }
+      ],
+      "vsRule": {
+       "name": "Turf War",
+       "rule": "TURF_WAR",
+       "id": "VnNSdWxlLTA="
+      }
+     }
+    },
+    {
+     "startTime": "2026-11-28T18:00:00Z",
+     "endTime": "2026-11-28T20:00:00Z",
+     "regularMatchSetting": {
+      "__isVsSetting": "RegularMatchSetting",
+      "__typename": "RegularMatchSetting",
+      "vsStages": [
+       {
+        "vsStageId": 1,
+        "name": "Scorch Gorge"
+       },
+       {
+        "vsStageId": 5,
+        "name": "Um'ami Ruins"
+       }
+      ],
+      "vsRule": {
+       "name": "Turf War",
+       "rule": "TURF_WAR",
+       "id": "VnNSdWxlLTA="
+      }
+     }
+    },
+    {
+     "startTime": "2026-11-28T20:00:00Z",
+     "endTime": "2026-11-28T22:00:00Z",
+     "regularMatchSetting": {
+      "__isVsSetting": "RegularMatchSetting",
+      "__typename": "RegularMatchSetting",
+      "vsStages": [
+       {
+        "vsStageId": 8,
+        "name": "Barnacle & Dime"
+       },
+       {
+        "vsStageId": 17,
+        "name": "Humpback Pump Track"
+       }
+      ],
+      "vsRule": {
+       "name": "Turf War",
+       "rule": "TURF_WAR",
+       "id": "VnNSdWxlLTA="
+      }
+     }
+    }
+   ]
+  },
+  "bankaraSchedules": {
+   "nodes": [
+    {
+     "startTime": "2026-11-28T16:00:00Z",
+     "endTime": "2026-11-28T18:00:00Z",
+     "bankaraMatchSettings": [
+      {
+       "__isVsSetting": "BankaraMatchSetting",
+       "__typename": "BankaraMatchSetting",
+       "vsStages": [
+        {
+         "vsStageId": 2,
+         "name": "Eeltail Alley"
+        },
+        {
+         "vsStageId": 17,
+         "name": "Humpback Pump Track"
+        }
+       ],
+       "vsRule": {
+        "name": "Rainmaker",
+        "rule": "GOAL",
+        "id": "VnNSdWxlLTM="
+       },
+       "bankaraMode": "CHALLENGE"
+      },
+      {
+       "__isVsSetting": "BankaraMatchSetting",
+       "__typename": "BankaraMatchSetting",
+       "vsStages": [
+        {
+         "vsStageId": 15,
+         "name": "MakoMart"
+        },
+        {
+         "vsStageId": 20,
+         "name": "Shipshape Cargo Co."
+        }
+       ],
+       "vsRule": {
+        "name": "Tower Control",
+        "rule": "LOFT",
+        "id": "VnNSdWxlLTI="
+       },
+       "bankaraMode": "OPEN"
+      }
+     ]
+    },
+    {
+     "startTime": "2026-11-28T18:00:00Z",
+     "endTime": "2026-11-28T20:00:00Z",
+     "bankaraMatchSettings": [
+      {
+       "__isVsSetting": "BankaraMatchSetting",
+       "__typename": "BankaraMatchSetting",
+       "vsStages": [
+        {
+         "vsStageId": 3,
+         "name": "Hagglefish Market"
+        },
+        {
+         "vsStageId": 8,
+         "name": "Barnacle & Dime"
+        }
+       ],
+       "vsRule": {
+        "name": "Splat Zones",
+        "rule": "AREA",
+        "id": "VnNSdWxlLTE="
+       },
+       "bankaraMode": "CHALLENGE"
+      },
+      {
+       "__isVsSetting": "BankaraMatchSetting",
+       "__typename": "BankaraMatchSetting",
+       "vsStages": [
+        {
+         "vsStageId": 16,
+         "name": "Wahoo World"
+        },
+        {
+         "vsStageId": 18,
+         "name": "Manta Maria"
+        }
+       ],
+       "vsRule": {
+        "name": "Clam Blitz",
+        "rule": "CLAM",
+        "id": "VnNSdWxlLTQ="
+       },
+       "bankaraMode": "OPEN"
+      }
+     ]
+    },
+    {
+     "startTime": "2026-11-28T20:00:00Z",
+     "endTime": "2026-11-28T22:00:00Z",
+     "bankaraMatchSettings": [
+      {
+       "__isVsSetting": "BankaraMatchSetting",
+       "__typename": "BankaraMatchSetting",
+       "vsStages": [
+        {
+         "vsStageId": 7,
+         "name": "Brinewater Springs"
+        },
+        {
+         "vsStageId": 9,
+         "name": "Flounder Heights"
+        }
+       ],
+       "vsRule": {
+        "name": "Tower Control",
+        "rule": "LOFT",
+        "id": "VnNSdWxlLTI="
+       },
+       "bankaraMode": "CHALLENGE"
+      },
+      {
+       "__isVsSetting": "BankaraMatchSetting",
+       "__typename": "BankaraMatchSetting",
+       "vsStages": [
+        {
+         "vsStageId": 2,
+         "name": "Eeltail Alley"
+        },
+        {
+         "vsStageId": 6,
+         "name": "Mincemeat Metalworks"
+        }
+       ],
+       "vsRule": {
+        "name": "Rainmaker",
+        "rule": "GOAL",
+        "id": "VnNSdWxlLTM="
+       },
+       "bankaraMode": "OPEN"
+      }
+     ]
+    }
+   ]
+  },
+  "xSchedules": {
+   "nodes": [
+    {
+     "startTime": "2026-11-28T16:00:00Z",
+     "endTime": "2026-11-28T18:00:00Z",
+     "xMatchSetting": {
+      "__isVsSetting": "XMatchSetting",
+      "__typename": "XMatchSetting",
+      "vsStages": [
+       {
+        "vsStageId": 6,
+        "name": "Mincemeat Metalworks"
+       },
+       {
+        "vsStageId": 24,
+        "name": "Lemuria Hub"
+       }
+      ],
+      "vsRule": {
+       "name": "Splat Zones",
+       "rule": "AREA",
+       "id": "VnNSdWxlLTE="
+      }
+     }
+    },
+    {
+     "startTime": "2026-11-28T18:00:00Z",
+     "endTime": "2026-11-28T20:00:00Z",
+     "xMatchSetting": {
+      "__isVsSetting": "XMatchSetting",
+      "__typename": "XMatchSetting",
+      "vsStages": [
+       {
+        "vsStageId": 14,
+        "name": "Sturgeon Shipyard"
+       },
+       {
+        "vsStageId": 15,
+        "name": "MakoMart"
+       }
+      ],
+      "vsRule": {
+       "name": "Rainmaker",
+       "rule": "GOAL",
+       "id": "VnNSdWxlLTM="
+      }
+     }
+    },
+    {
+     "startTime": "2026-11-28T20:00:00Z",
+     "endTime": "2026-11-28T22:00:00Z",
+     "xMatchSetting": {
+      "__isVsSetting": "XMatchSetting",
+      "__typename": "XMatchSetting",
+      "vsStages": [
+       {
+        "vsStageId": 13,
+        "name": "Inkblot Art Academy"
+       },
+       {
+        "vsStageId": 22,
+        "name": "Bluefin Depot"
+       }
+      ],
+      "vsRule": {
+       "name": "Clam Blitz",
+       "rule": "CLAM",
+       "id": "VnNSdWxlLTQ="
+      }
+     }
+    }
+   ]
+  }
+ }
+}

@@ -49,3 +49,10 @@ export const MAX_ATTEMPTS = 3;
 
 /** Delai de base du backoff exponentiel entre deux tentatives, en ms. */
 export const RETRY_BASE_DELAY_MS = 500;
+
+/**
+ * Delai au-dela duquel une requete a stat.ink est abandonnee (puis
+ * reessayee). Sans lui, une connexion qui ne repond plus bloquait la
+ * relecture de l'historique pour toute la vie de l'application.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;

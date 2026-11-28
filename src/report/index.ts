@@ -18,6 +18,7 @@ import { sectionCourbe } from "./sections/courbe.ts";
 import { sectionModes } from "./sections/modes.ts";
 import { sectionRole } from "./sections/role.ts";
 import { sectionScouting } from "./sections/scouting.ts";
+import { sectionProgression } from "./sections/progression.ts";
 
 import { SECTIONS, type SectionCompteRendu } from "./sectionsConnues.ts";
 
@@ -29,13 +30,18 @@ export const LIBELLES_SECTIONS: Record<SectionCompteRendu, string> = {
   role: "Bulletin de rôle",
   modes: "Carte des modes",
   scouting: "Scouting adverse",
+  progression: "Progression",
 };
 
-const REDACTEURS: Record<SectionCompteRendu, (analyse: AnalyseSession) => string[]> = {
+/** Ce qu'une section peut lire en plus de la session : la precedente du meme type. */
+type Contexte = { precedente?: { analyse: AnalyseSession; debut: string } };
+
+const REDACTEURS: Record<SectionCompteRendu, (analyse: AnalyseSession, contexte: Contexte) => string[]> = {
   courbe: sectionCourbe,
   role: sectionRole,
   modes: sectionModes,
   scouting: sectionScouting,
+  progression: (analyse, contexte) => sectionProgression(analyse, contexte.precedente),
 };
 
 /** Verifie qu'une chaine designe une section connue. */
@@ -50,6 +56,8 @@ export type OptionsCompteRendu = {
   objectif?: string;
   /** Prend le pas sur le ressenti enregistre dans la session. */
   ressenti?: string;
+  /** La session precedente du meme type, pour la section « progression ». */
+  precedente?: SessionFile;
 };
 
 /** Titre et bilan, toujours presents : c'est ce qui identifie le post. */
@@ -86,10 +94,15 @@ export function construisLeCompteRendu(
   if (objectif) lignes.push(`**Objectif de la session : ${objectif}**`, "");
   if (ressenti) lignes.push(...ressenti.split("\n").map((ligne) => `> ${ligne}`), "");
 
+  const contexte: Contexte =
+    options.precedente === undefined
+      ? {}
+      : { precedente: { analyse: analyseSession(options.precedente), debut: options.precedente.window.from } };
+
   for (const section of options.sections) {
     // En open ou autre, les adversaires sont de passage : rien a scouter.
     if (section === "scouting" && sansEquipes(file.type)) continue;
-    lignes.push(...REDACTEURS[section](analyse));
+    lignes.push(...REDACTEURS[section](analyse, contexte));
   }
 
   // Une seule ligne vide entre deux blocs, et pas de ligne vide finale.

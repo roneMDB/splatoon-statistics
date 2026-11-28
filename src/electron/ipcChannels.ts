@@ -89,6 +89,22 @@ export const IPC = {
   historiqueSynchronise: "historique:synchronise",
   /** L'historique a change : la fenetre relit sa liste. */
   historiqueProgress: "historique:progress",
+  /** Lit tout le journal du compte sur stat.ink, page par page, et ses Salmon Run. */
+  historiqueImporteTout: "historique:importe-tout",
+  /** Ecrit l'historique en CSV, a l'endroit choisi dans une boite de dialogue. */
+  historiqueExporteCsv: "historique:exporte-csv",
+  /** La serie vient de finir (30 min sans partie) : la fenetre propose son compte rendu. */
+  serieTerminee: "historique:serie-terminee",
+  /** Les statistiques d'une periode, calculees sur la base. */
+  statistiques: "statistiques:ecran",
+  /** La rotation en cours et suivante, avec mon bilan sur chaque stage. */
+  statistiquesRotation: "statistiques:rotation",
+  /** Les comptes du club sur leurs derniers matchs. */
+  statistiquesClub: "statistiques:club",
+  /** Envoie le compte rendu et la derniere planche sur le webhook Discord. */
+  discordEnvoie: "discord:envoie",
+  /** Relance la veille : son rattrapage renvoie les parties absentes de stat.ink. */
+  veilleRenvoie: "veille:renvoie",
   /** Etat de l'emulateur Android de STU, relu a la demande, avec le bouton a afficher. */
   emulateurEtat: "emulateur:etat",
   /** Ouvre l'emulateur avec sa fenetre, pour se reconnecter a la Nintendo Switch App. */
@@ -278,7 +294,23 @@ export type SplatoonApi = {
   veilleCapture: (chemin: string) => Promise<string | undefined>;
   /** Renvoie la fonction de desabonnement. */
   onVeilleProgress: (listener: (etat: import("../veille.ts").EtatDeVeille) => void) => () => void;
-  historiqueListe: (limite: number) => Promise<import("./historiqueHandler.ts").EtatDeLHistorique>;
+  historiqueListe: (
+    limite: number,
+    filtre?: import("../historique.ts").FiltreDeLHistorique,
+  ) => Promise<import("./historiqueHandler.ts").EtatDeLHistorique>;
+  /** Rend la main a la fin de la recuperation ; l'avancement suit par `onHistoriqueProgress`. */
+  historiqueImporteTout: () => Promise<void>;
+  /** Le chemin ecrit, ou `undefined` si la boite de dialogue a ete fermee. */
+  historiqueExporteCsv: () => Promise<string | undefined>;
+  /** Renvoie la fonction de desabonnement. */
+  onSerieTerminee: (listener: () => void) => () => void;
+  statistiques: (periode: string) => Promise<import("./statistiquesHandler.ts").EcranDesStatistiques>;
+  statistiquesRotation: () => Promise<import("../rotation.ts").CreneauDeRotation[]>;
+  statistiquesClub: (force?: boolean) => Promise<import("./statistiquesHandler.ts").CompteDuClub[]>;
+  /** Rend le nombre de messages postes. */
+  discordEnvoie: (input: { texte?: string; planche?: boolean }) => Promise<number>;
+  /** Rend la main une fois la veille relancee. */
+  veilleRenvoie: () => Promise<import("../veille.ts").EtatDeVeille>;
   /** Rend la main une fois la relecture finie (ou sautee). */
   historiqueSynchronise: (force?: boolean) => Promise<void>;
   /** Renvoie la fonction de desabonnement. */

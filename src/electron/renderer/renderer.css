@@ -938,7 +938,7 @@ button:disabled {
  */
 .envoi__deplier {
   display: grid;
-  grid-template-columns: 1.2em 3.2em minmax(0, 26em) 6em 9.5em;
+  grid-template-columns: 1.2em 3.2em minmax(0, 24em) 6em 7.5em 9.5em;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -1005,6 +1005,20 @@ button:disabled {
   color: var(--texte-doux);
   font-size: 12px;
   white-space: nowrap;
+}
+
+/* Mes chiffres : K/A/M et speciaux, en chasse fixe pour qu'ils s'alignent. */
+.envoi__chiffres {
+  color: var(--texte-doux);
+  font-size: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.envoi__renvoyer {
+  font-size: 12px;
+  padding: 2px 10px 1px;
 }
 
 .envoi--envoyee .envoi__statut {
@@ -1735,4 +1749,420 @@ h3.apercu__titre {
 /* Une liste vide ne doit pas compter dans l'espacement de l'encart. */
 .veille__parties:empty {
   display: none;
+}
+
+/* ---- Parties envoyees : filtres et fin de serie ---- */
+
+.envois__filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0 4px;
+  font-size: 12.5px;
+}
+
+.envois__filtres select,
+.envois__filtres input[type="date"] {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.envois__filtre-case {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--texte-doux);
+}
+
+.envois__filtres button {
+  font-size: 12px;
+  padding: 3px 10px 2px;
+}
+
+.envois__vide {
+  list-style: none;
+  color: var(--texte-doux);
+  padding: 8px 0;
+}
+
+.envois__fin-de-serie {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--accent);
+  background: var(--fond-panneau);
+  border-radius: 0 10px 10px 0;
+}
+
+/* ---- Statistiques ---- */
+
+.stats__barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0 12px;
+}
+
+.stats__periodes {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.stats__periodes button {
+  font-size: 12.5px;
+  padding: 4px 12px 3px;
+  background: var(--fond-champ);
+  color: var(--texte-doux);
+}
+
+.stats__periodes button[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--texte-sombre);
+  border-color: var(--accent);
+}
+
+.stats__barre > .bouton--discret {
+  font-size: 12.5px;
+  padding: 4px 12px 3px;
+}
+
+.stats__etat {
+  flex: 1 1 12em;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+}
+
+.stats__contenu {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.stats__carte {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--fond-panneau);
+  border: 2px solid var(--trait);
+  border-radius: 14px;
+}
+
+.stats__carte--large {
+  grid-column: 1 / -1;
+}
+
+.stats__titre {
+  margin: 0 0 4px;
+  font-family: var(--titre);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.stats__aide,
+.stats__vide {
+  margin: 0 0 8px;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+}
+
+.stats__erreur {
+  color: var(--erreur);
+  font-size: 12.5px;
+}
+
+.stats__sous-titre {
+  margin: 10px 0 4px;
+  color: var(--texte-doux);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stats__tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.stats__tuile {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  background: var(--fond-champ);
+  border-radius: 10px;
+}
+
+.stats__tuile-valeur {
+  font-family: var(--titre);
+  font-size: 22px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats__tuile-libelle {
+  font-size: 12px;
+  color: var(--texte-doux);
+}
+
+.stats__tuile-precision {
+  font-size: 11.5px;
+  color: var(--texte-doux);
+  opacity: 0.8;
+}
+
+.stats__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.stats__table th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--texte-doux);
+  font-size: 11.5px;
+  padding: 2px 6px 4px 0;
+}
+
+.stats__table td {
+  padding: 3px 6px 3px 0;
+  border-top: 1px solid var(--trait);
+  vertical-align: middle;
+}
+
+.stats__table td:first-child {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats__nombre {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+th.stats__nombre {
+  text-align: right;
+}
+
+.stats__faible {
+  opacity: 0.55;
+}
+
+/* Victoires puis defaites, separees de 2 px, bouts arrondis. */
+.stats__barre-vd {
+  display: flex;
+  gap: 2px;
+  width: 80px;
+  height: 8px;
+}
+
+.stats__barre-v,
+.stats__barre-d {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.stats__barre-v {
+  background: var(--victoire);
+  border-radius: 4px 0 0 4px;
+}
+
+.stats__barre-d {
+  background: var(--defaite);
+  border-radius: 0 4px 4px 0;
+}
+
+.stats__barre-v:only-child,
+.stats__barre-d:only-child {
+  border-radius: 4px;
+}
+
+.stats__grille {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 12px;
+}
+
+.stats__grille th {
+  font-weight: normal;
+  color: var(--texte-doux);
+  text-align: left;
+  padding: 2px 8px 2px 0;
+  white-space: nowrap;
+}
+
+.stats__case {
+  min-width: 5.5em;
+  padding: 4px 6px;
+  text-align: center;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.stats__case--faible {
+  opacity: 0.55;
+}
+
+.stats__courbe {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  display: block;
+}
+
+.stats__courbe-grille {
+  stroke: var(--trait);
+  stroke-width: 1;
+}
+
+.stats__courbe-reference {
+  stroke: var(--texte-doux);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.stats__courbe-graduation {
+  fill: var(--texte-doux);
+  font-size: 10px;
+  text-anchor: end;
+}
+
+.stats__courbe-trace {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.stats__courbe-point {
+  fill: var(--accent);
+  stroke: var(--fond-panneau);
+  stroke-width: 2;
+}
+
+.stats__courbe-cible {
+  fill: transparent;
+}
+
+.stats__courbe g:hover .stats__courbe-point {
+  r: 6;
+}
+
+.stats__heures {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 90px;
+}
+
+.stats__heure {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+}
+
+.stats__heure-barre {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+}
+
+.stats__heure-libelle {
+  font-size: 10px;
+  color: var(--texte-doux);
+}
+
+.stats__rotation {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+}
+
+.stats__creneau {
+  padding: 8px 10px;
+  background: var(--fond-champ);
+  border-radius: 10px;
+}
+
+.stats__creneau--suivant {
+  opacity: 0.7;
+}
+
+.stats__creneau-tete {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+}
+
+.stats__creneau-mode {
+  margin: 0 0 4px;
+  color: var(--texte-doux);
+  font-size: 12px;
+}
+
+.stats__creneau-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+  font-size: 12.5px;
+}
+
+.stats__creneau-bilan {
+  margin-left: auto;
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats__pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--trait);
+  flex: none;
+}
+
+.stats__medailles {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+}
+
+.stats__lien {
+  font-size: 11.5px;
+  padding: 1px 8px;
+}
+
+.stats__ressentis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.stats__ressentis li {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  border-top: 1px solid var(--trait);
+}
+
+.stats__ressenti-tete {
+  color: var(--texte-doux);
+  font-size: 11.5px;
+}
+
+.stats__colonnes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
 }

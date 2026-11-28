@@ -52,26 +52,63 @@ La veille part seule à l'ouverture de l'application (réglage « Lancer la veil
 de la colonne des sessions, la relance. Elle lance `s3s-sync -r -M 60` dans WSL :
 vos parties partent sur stat.ink au fil de la session, sans terminal ouvert.
 Sous le bouton, l'application dit où en est la veille (rattrapage, attente avec le décompte avant la prochaine vérification,
-rafraîchissement des jetons) et en fait le bilan. À droite, deux onglets :
-**Nouvelle session** (le formulaire de récupération) et **Parties envoyées**, qui
-liste les parties jour par jour : heure, mode, stage, résultat,
-puis « envoyée ✓ » avec un lien vers stat.ink, ou « échec de l'envoi » (la réponse de
-stat.ink au survol). Une ligne se déplie sur les statistiques des huit joueurs. En
-tête, la dernière série (parties séparées de moins de 30 minutes) : bilan, frise,
-et « Récupérer ces parties », qui remplit la fenêtre du formulaire.
+rafraîchissement des jetons) et en fait le bilan. À droite, trois onglets :
+**Nouvelle session** (le formulaire de récupération), **Statistiques** (voir
+plus bas) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
+par jour : heure, mode, stage, résultat, mes chiffres (kills/assistances/morts ·
+spéciaux, ou œufs d'or et vagues en Salmon Run), puis « envoyée ✓ » avec un lien
+vers stat.ink, ou « échec de l'envoi » (la réponse de stat.ink au survol) et un
+bouton **Renvoyer**, qui relance la veille : son rattrapage (`-r`) renvoie ce qui
+manque à stat.ink. Une ligne se déplie sur les statistiques des huit joueurs. Des
+filtres (mode, résultat, jour, échecs seulement) bornent la liste. En tête, la
+dernière série (parties séparées de moins de 30 minutes) : bilan, série de
+victoires ou de défaites en cours, frise, et « Récupérer ces parties », qui
+remplit la fenêtre du formulaire. Trente minutes après la dernière partie, la
+série est déclarée finie : une notification invite à en faire le compte rendu.
 Un journal dépliable montre la sortie brute.
+
+La veille peut aussi partir seule chaque jour à une heure donnée, et s'arrêter
+seule après un temps sans partie (réglages `veille.heureDeDemarrage` et
+`veille.arretApresMinutes`). Les notifications du système (réglage
+`notifications`) signalent une partie envoyée quand la fenêtre est en
+arrière-plan, un envoi raté, la fin d'une série et l'arrêt automatique.
 
 La liste survit au redémarrage : elle est gardée dans une base SQLite,
 `historique.sqlite`, dans le dossier de données de l'application
 (`%APPDATA%\Splatoon Statistics` sous Windows). Deux sources s'y rejoignent par
 l'`uuid` du match : ce que la veille envoie, échecs compris, et les 100 derniers
-matchs du compte relus sur stat.ink — au démarrage, au retour sur la fenêtre (au
-plus toutes les 5 minutes) ou par **Relire stat.ink**. Les envois du cron y
-apparaissent donc aussi, sauf les Salmon Run. Le match complet y est gardé : une
+matchs du compte relus sur stat.ink, et ses Salmon Run — au démarrage, au retour
+sur la fenêtre (au plus toutes les 5 minutes) ou par **Relire stat.ink**. Les
+envois du cron y apparaissent donc aussi. **Tout récupérer depuis stat.ink**
+(onglet Statistiques) lit le journal entier, page par page, une seconde entre deux
+pages. Le match complet y est gardé : une
 ligne déjà relue se déplie sans réseau. Le nombre de parties montrées d'abord, puis
 ajoutées par **Voir plus**, est le réglage « Parties affichées » (30 par défaut). SQLite vient de Node (`node:sqlite`),
 sans module natif ; supprimer le fichier vide simplement l'historique, qui se
-remplit de nouveau à la relecture suivante.
+remplit de nouveau à la relecture suivante. La sauvegarde en garde une copie
+(voir « Sauvegarde et restauration »).
+
+### Statistiques
+
+L'onglet **Statistiques** calcule tout sur l'historique, sans réseau, pour une
+période (7, 30, 90 jours ou tout) : bilan (taux de victoire, K/A/M, spéciaux,
+encrage face à la moyenne du lobby, rang moyen dans l'équipe, KO, parties
+serrées, durée), puis par mode, par stage, par arme et par lobby ; une grille
+mode × stage colorée du rose (ça coûte) au jaune (ça tient) ; la courbe série
+après série (taux de victoire, morts) ; la fatigue (selon la place de la partie
+dans la série et l'heure) ; les armes adverses face auxquelles on perd le plus ;
+records et médailles ; rang anarchie et puissance X ; coéquipiers fréquents ;
+objectifs par arme tenus série après série ; Salmon Run (réussite, œufs, par carte
+et par arme). S'y ajoutent :
+
+- **la rotation en cours** et la suivante, lues sur
+  [splatoon3.ink](https://splatoon3.ink), avec mon bilan dans ce mode sur chaque
+  stage en jeu ;
+- **le club** : les comptes stat.ink du réglage `club.comptes`, comparés sur
+  leurs 100 derniers matchs, à la demande ;
+- **les sessions enregistrées** : bilan contre chaque équipe adverse nommée, et
+  ressenti saisi face au résultat ;
+- **Exporter en CSV** : tout l'historique, en CSV pour Excel (séparateur `;`).
 
 #### Le pilote de s3s
 
@@ -180,7 +217,9 @@ le dossier que synchronise Google Drive pour ordinateur. Un Drive en anglais
 (`My Drive`) est reconnu aussi.
 
 - **Ce qui est copié :** `settings.json` (le compte, les objectifs, les seuils)
-  et `data\sessions`, rangés comme dans `Documents\Splatoon Statistics`. Les
+  et `data\sessions`, rangés comme dans `Documents\Splatoon Statistics`, et
+  `historique.sqlite`, l'historique des parties : un instantané cohérent de la
+  base (`VACUUM INTO`), recopié seulement si son contenu a changé. Les
   planches se regénèrent depuis les sessions, et le cache `.resumes.json` se
   reconstruit seul : ils ne sont pas copiés.
 - **Quand :** quelques secondes après chaque modification (session récupérée,
@@ -309,7 +348,7 @@ Sous WSL2, l'affichage passe par WSLg, sans configuration particulière.
 
 ## Le compte rendu
 
-En bas de la fiche, quatre sections se cochent puis se rédigent d'un clic :
+En bas de la fiche, cinq sections se cochent puis se rédigent d'un clic (la dernière se tait sans session précédente du même type) :
 
 | Section | Ce qu'elle répond |
 |---|---|
@@ -317,6 +356,7 @@ En bas de la fiche, quatre sections se cochent puis se rédigent d'un clic :
 | Bulletin de rôle | Ai-je tenu mon poste, comparé à mes coéquipiers ? |
 | Carte des modes | Quel mode nous coûte des manches ? |
 | Scouting adverse | À quoi faisait-on face ? |
+| Progression | Ai-je progressé depuis la session précédente du même type ? |
 
 Deux onglets : **Aperçu** montre le rendu tel que Discord l'affichera, **Markdown**
 le texte source. **Copier** met le Markdown dans le presse-papier dans les deux cas.
@@ -488,7 +528,10 @@ Les valeurs par défaut se règlent dans un fichier `settings.json`, à la racin
 | `dossiers` | `sessions`, `planches` et `pictos`. |
 | `seuils` | Les seuils de rédaction du compte rendu (voir `src/report/seuils.ts`). Les nombres de manches, secondes et médailles sont des entiers d'au moins 1. `partDeSessionReguliere` et `baisseDeRegimeRelative` sont des parts comprises entre 0 (exclu) et 1. |
 | `sauvegarde` | `automatique` (vrai par défaut) : copie après chaque modification et au démarrage. `dossier` : destination, vide pour `Mon Drive\Splatoon Statistics`. Voir « Sauvegarde et restauration ». |
-| `veille` | `commande` : ce que lance le bouton « Lancer la veille s3s », dans un shell bash de connexion (`s3s-sync -r -M 60` par défaut). `distribution` : distribution WSL visée depuis Windows, vide pour celle par défaut. |
+| `veille` | `commande` : ce que lance le bouton « Lancer la veille s3s », dans un shell bash de connexion (`s3s-sync -r -M 60` par défaut). `distribution` : distribution WSL visée depuis Windows, vide pour celle par défaut. `auDemarrage` : lancée à l'ouverture. `heureDeDemarrage` (`HH:MM`, vide : jamais) : lancée chaque jour à cette heure. `arretApresMinutes` (0 : jamais) : arrêtée après ce temps sans partie. |
+| `notifications` | Notifications du système : partie envoyée (fenêtre en arrière-plan), envoi raté, série terminée, veille arrêtée. Vrai par défaut. |
+| `discord` | `webhook` : adresse d'un webhook Discord (`https://discord.com/api/webhooks/...`). Rempli, la fiche propose **Envoyer sur Discord** : le compte rendu (coupé en messages de 2 000 caractères, blocs de code refermés) puis la dernière planche fabriquée. Aucune mention n'est déclenchée. |
+| `club` | `comptes` : pseudos stat.ink du club (12 au plus), comparés dans l'onglet Statistiques. |
 | `navigateur` | Programme qui ouvre les liens stat.ink, au lieu du navigateur du système. Un chemin Windows (`C:\...\firefox.exe`) est accepté sous WSL et traduit vers `/mnt/c/...`. Vide par défaut. |
 | `objectifsParArme` | Mes objectifs par arme, par clé stat.ink (`nzap85`) : `mortsMax` et/ou `speciauxMin`, entiers positifs ou nuls. Jugés manche par manche, sur les seules manches jouées avec l'arme. Une manche écourtée (un KO) est jugée au prorata du temps joué sur une manche entière (5 minutes, 3 en guerre de territoire), morts arrondies vers le bas et spéciaux vers le haut ; une prolongation ne remonte pas les objectifs ; une manche de moins d'une minute n'est pas jugée. Le bulletin de rôle et l'en-tête comptent les manches tenues, et les cartes de la planche marquent mes morts et spéciaux en jaune (tenu) ou en rose souligné (manqué), avec l'objectif ajusté à côté sur une manche écourtée.
 
@@ -598,7 +641,11 @@ structure, types et valeurs dont le code dépend.
 | `src/battleDetail.ts` | Détail d'une manche, à la demande |
 | `src/lienExterne.ts` | Ce qu'on accepte d'ouvrir, et si la machine sait le faire |
 | `src/veille.ts` | Veille s3s : commandes de lancement et d'arrêt, lecture des événements du pilote |
-| `src/historique.ts` | Historique des parties envoyées : base SQLite (`node:sqlite`), fusion veille + stat.ink par `uuid` |
+| `src/historique.ts` | Historique des parties envoyées : base SQLite (`node:sqlite`), fusion veille + stat.ink par `uuid`, Salmon Run, filtres |
+| `src/statistiques.ts` | Statistiques calculées sur l'historique (module pur) |
+| `src/rotation.ts` | Rotation en cours, lue sur splatoon3.ink, et mon bilan sur chaque stage |
+| `src/exportCsv.ts` | L'historique en CSV pour Excel |
+| `src/discord.ts` | Envoi du compte rendu et de la planche sur un webhook Discord |
 | `outils/s3s_pilote.py` | Pilote de s3s : événements JSON pour la veille, vérification immédiate |
 | `src/wsl.ts` | Détection de WSL et conversion de chemin, pures et testables |
 | `src/revelePlanche.ts` | Si `explorer.exe` est atteignable, pour révéler la planche sous WSL |
@@ -618,7 +665,9 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/sessionFetchHandler.ts` | Récupération pilotée par le formulaire, sans Electron |
 | `src/electron/plancheHandler.ts` | Fabrique la planche : capture injectée, testable sans Chromium. Reprise jusqu'à 5 fois |
 | `src/electron/veilleHandler.ts` | Fait tourner la veille s3s : un processus, lancé et arrêté à la demande |
-| `src/electron/historiqueHandler.ts` | Historique des parties : la veille y entre, stat.ink y est relu, le détail y est pris |
+| `src/electron/historiqueHandler.ts` | Historique des parties : la veille y entre, stat.ink y est relu (ou lu en entier), le détail y est pris |
+| `src/electron/statistiquesHandler.ts` | Statistiques d'une période, rotation et club, avec cache |
+| `src/electron/automatismes.ts` | Fin de série, arrêt de la veille après inactivité, démarrage à heure fixe |
 | `src/electron/planchePhotographe.ts` | Capture Electron réelle : fenêtre hors écran, presse-papier |
 | `src/electron/renderer/` | La fenêtre : HTML, CSS, JavaScript simple, non transpilé mais vérifié |
 | `src/electron/renderer/renderer.js` | Point d'entrée : charge les modules, habille la fenêtre, remplit les listes |
@@ -631,7 +680,8 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/renderer/compteRendu.js` | Compte rendu et planche |
 | `src/electron/renderer/reglages.js` | Écran des réglages |
 | `src/electron/renderer/veille.js` | Bouton et suivi de la veille s3s |
-| `src/electron/renderer/onglets.js` | Onglets « Nouvelle session » et « Parties envoyées », le choisi retenu |
+| `src/electron/renderer/onglets.js` | Onglets « Nouvelle session », « Parties envoyées » (ouvert au lancement) et « Statistiques » |
+| `src/electron/renderer/statistiques.js` | Onglet « Statistiques » : cartes, grille, courbes, rotation, club |
 | `src/electron/renderer/envois.js` | Parties envoyées (l'historique), jour par jour, dépliables sur leurs statistiques |
 | `src/electron/renderer/markdown.js` | Rendu de l'aperçu. Moitié pure testée, DOM sans `innerHTML` |
 

@@ -53,6 +53,14 @@ const CANAUX = {
   historiqueListe: "historique:liste",
   historiqueSynchronise: "historique:synchronise",
   historiqueProgress: "historique:progress",
+  historiqueImporteTout: "historique:importe-tout",
+  historiqueExporteCsv: "historique:exporte-csv",
+  serieTerminee: "historique:serie-terminee",
+  statistiques: "statistiques:ecran",
+  statistiquesRotation: "statistiques:rotation",
+  statistiquesClub: "statistiques:club",
+  discordEnvoie: "discord:envoie",
+  veilleRenvoie: "veille:renvoie",
   emulateurEtat: "emulateur:etat",
   emulateurOuvre: "emulateur:ouvre",
   emulateurEteint: "emulateur:eteint",
@@ -134,7 +142,29 @@ contextBridge.exposeInMainWorld("splatoonApi", {
     };
   },
 
-  historiqueListe: (limite: number) => ipcRenderer.invoke(CANAUX.historiqueListe, limite),
+  historiqueListe: (limite: number, filtre?: unknown) => ipcRenderer.invoke(CANAUX.historiqueListe, limite, filtre),
+
+  historiqueImporteTout: () => ipcRenderer.invoke(CANAUX.historiqueImporteTout),
+
+  historiqueExporteCsv: () => ipcRenderer.invoke(CANAUX.historiqueExporteCsv),
+
+  onSerieTerminee: (listener: () => void) => {
+    const handler = () => listener();
+    ipcRenderer.on(CANAUX.serieTerminee, handler);
+    return () => {
+      ipcRenderer.removeListener(CANAUX.serieTerminee, handler);
+    };
+  },
+
+  statistiques: (periode: string) => ipcRenderer.invoke(CANAUX.statistiques, periode),
+
+  statistiquesRotation: () => ipcRenderer.invoke(CANAUX.statistiquesRotation),
+
+  statistiquesClub: (force?: boolean) => ipcRenderer.invoke(CANAUX.statistiquesClub, force === true),
+
+  discordEnvoie: (input: unknown) => ipcRenderer.invoke(CANAUX.discordEnvoie, input),
+
+  veilleRenvoie: () => ipcRenderer.invoke(CANAUX.veilleRenvoie),
 
   historiqueSynchronise: (force?: boolean) => ipcRenderer.invoke(CANAUX.historiqueSynchronise, force === true),
 

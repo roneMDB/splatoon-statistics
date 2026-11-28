@@ -1,23 +1,42 @@
 /**
- * Les deux onglets de la vue principale : « Nouvelle session » (le formulaire
- * de recuperation) et « Parties envoyées » (l'historique, voir `envois.js`).
+ * Les onglets de la vue principale : « Nouvelle session » (le formulaire de
+ * recuperation), « Parties envoyées » (l'historique, voir `envois.js`) et
+ * « Statistiques » (voir `statistiques.js`).
  *
- * L'onglet choisi est retenu d'une ouverture a l'autre, dans le stockage du
- * navigateur : une simple commodite, sans consequence s'il est perdu.
+ * L'application s'ouvre toujours sur « Parties envoyées » : c'est ce qu'on
+ * vient regarder pendant une session.
  */
 
 import { elements } from "./elements.js";
 
-/** @typedef {"session" | "envois"} Onglet */
-
-const CLE_DE_STOCKAGE = "onglet-courant";
+/** @typedef {"session" | "envois" | "statistiques"} Onglet */
 
 /** @type {Onglet} */
-let courant = "session";
+let courant = "envois";
+
+/** Ce qu'on appelle a l'ouverture d'un onglet. */
+/** @type {Map<Onglet, () => void>} */
+const aLOuverture = new Map();
+
+/** Onglet, bouton, panneau, dans l'ordre d'affichage. */
+const ONGLETS = /** @type {const} */ ([
+  ["session", elements.ongletSession, elements.panneauSession],
+  ["envois", elements.ongletEnvois, elements.envois],
+  ["statistiques", elements.ongletStatistiques, elements.statistiques],
+]);
 
 /** L'onglet montre. */
 export function ongletCourant() {
   return courant;
+}
+
+/**
+ * Appelle `action` chaque fois que l'onglet `nom` s'ouvre.
+ * @param {Onglet} nom
+ * @param {() => void} action
+ */
+export function aLOuvertureDe(nom, action) {
+  aLOuverture.set(nom, action);
 }
 
 /**
@@ -27,45 +46,32 @@ export function ongletCourant() {
  */
 export function montreLOnglet(nom) {
   courant = nom;
-  for (const [onglet, panneau, cle] of /** @type {const} */ ([
-    [elements.ongletSession, elements.panneauSession, "session"],
-    [elements.ongletEnvois, elements.envois, "envois"],
-  ])) {
+  for (const [cle, onglet, panneau] of ONGLETS) {
     const actif = cle === nom;
     onglet.setAttribute("aria-selected", String(actif));
     onglet.tabIndex = actif ? 0 : -1;
     panneau.hidden = !actif;
   }
   if (nom === "envois") elements.ongletEnvoisPastille.hidden = true;
-  try {
-    localStorage.setItem(CLE_DE_STOCKAGE, nom);
-  } catch {
-    // Stockage indisponible : l'onglet ne sera simplement pas retenu.
-  }
+  aLOuverture.get(nom)?.();
 }
 
-/** Signale une partie arrivee pendant qu'on regarde l'autre onglet. */
+/** Signale une partie arrivee pendant qu'on regarde un autre onglet. */
 export function signaleUneNouvellePartie() {
   if (courant !== "envois") elements.ongletEnvoisPastille.hidden = false;
 }
 
-elements.ongletSession.addEventListener("click", () => montreLOnglet("session"));
-elements.ongletEnvois.addEventListener("click", () => montreLOnglet("envois"));
+for (const [cle, onglet] of ONGLETS) onglet.addEventListener("click", () => montreLOnglet(cle));
 
 // Fleches gauche et droite, comme dans toute liste d'onglets.
 elements.onglets.addEventListener("keydown", (evenement) => {
   if (evenement.key !== "ArrowLeft" && evenement.key !== "ArrowRight") return;
   evenement.preventDefault();
-  const suivant = courant === "session" ? "envois" : "session";
+  const rang = ONGLETS.findIndex(([cle]) => cle === courant);
+  const pas = evenement.key === "ArrowRight" ? 1 : ONGLETS.length - 1;
+  const [suivant, bouton] = ONGLETS[(rang + pas) % ONGLETS.length] ?? ONGLETS[0];
   montreLOnglet(suivant);
-  (suivant === "session" ? elements.ongletSession : elements.ongletEnvois).focus();
+  bouton.focus();
 });
 
-/** @type {string | null} */
-let retenu = null;
-try {
-  retenu = localStorage.getItem(CLE_DE_STOCKAGE);
-} catch {
-  retenu = null;
-}
-montreLOnglet(retenu === "envois" ? "envois" : "session");
+montreLOnglet("envois");

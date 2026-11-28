@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { fetchBattle, fetchBattlePage, idDuMatchStatink } from "../src/statink/client.ts";
+import { fetchBattle, fetchBattlePage, fetchSalmon, idDuMatchStatink } from "../src/statink/client.ts";
 import { USER_AGENT } from "../src/config.ts";
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -116,6 +116,26 @@ describe("fetchBattlePage", () => {
     expect(calls).toHaveLength(2);
   });
 
+  test("reessaie quand la connexion tombe pendant la lecture du corps", async () => {
+    const coupee = new Response(
+      new ReadableStream({
+        start(controleur) {
+          controleur.error(new TypeError("terminated"));
+        },
+      }),
+      { status: 200 },
+    );
+    const appels: number[] = [];
+    const fetchImpl = async () => {
+      appels.push(1);
+      return appels.length === 1 ? coupee : jsonResponse([{ uuid: "a" }]);
+    };
+    const { sleepImpl } = stubSleep();
+    const battles = await fetchBattlePage(request, { fetch: fetchImpl, sleep: sleepImpl });
+    expect(battles.map((b) => b.uuid)).toEqual(["a"]);
+    expect(appels).toHaveLength(2);
+  });
+
   test("signale un JSON illisible en citant le debut de la reponse", async () => {
     const { fetchImpl } = stubFetch([new Response("<html>Just a moment...</html>")]);
     await expect(fetchBattlePage(request, { fetch: fetchImpl })).rejects.toThrow(
@@ -175,5 +195,14 @@ describe("fetchBattle", () => {
   test("refuse une liste a la place d'un match", async () => {
     const { fetchImpl } = stubFetch([jsonResponse([])]);
     await expect(fetchBattle(ID, { fetch: fetchImpl })).rejects.toThrow(/match etait attendu/);
+  });
+});
+
+describe("fetchSalmon", () => {
+  test("lit le journal Salmon Run du compte, d'un coup", async () => {
+    const { calls, fetchImpl } = stubFetch([jsonResponse([{ uuid: "j" }])]);
+    expect((await fetchSalmon(" Gloup ", { fetch: fetchImpl })).map((j) => j.uuid)).toEqual(["j"]);
+    expect(calls[0]?.url).toBe("https://stat.ink/@Gloup/salmon3.json");
+    await expect(fetchSalmon(" ")).rejects.toThrow("vide");
   });
 });

@@ -229,6 +229,8 @@ describe("veille", () => {
       commande: "s3s-sync -r -M 60",
       distribution: "",
       auDemarrage: true,
+      heureDeDemarrage: "",
+      arretApresMinutes: 0,
     });
   });
 
@@ -237,6 +239,8 @@ describe("veille", () => {
       commande: "s3s-sync -r -M 120",
       distribution: "Ubuntu-24.04",
       auDemarrage: true,
+      heureDeDemarrage: "",
+      arretApresMinutes: 0,
     });
   });
 
@@ -250,6 +254,8 @@ describe("veille", () => {
     [{ distribution: 3 }, /"veille"\.distribution/],
     [{ auDemarrage: "oui" }, /"veille"\.auDemarrage : true ou false attendu/],
     [{ intervalle: 60 }, /clé inconnue "intervalle"/],
+    [{ heureDeDemarrage: "25:00" }, /heureDeDemarrage : heure HH:MM/],
+    [{ arretApresMinutes: -1 }, /arretApresMinutes : entier de 0 a 600/],
     ["s3s-sync", /objet attendu/],
   ])("refuse %j", (veille, message) => {
     expect(() => valideLesReglages({ veille })).toThrow(message);
@@ -258,6 +264,34 @@ describe("veille", () => {
   test("ne s'ecrit que si elle differe des defauts", () => {
     const reglages = valideLesReglages({ veille: { commande: "s3s-sync -r -M 120" } });
     expect(ecartAuxDefauts(reglages)).toEqual({ veille: { commande: "s3s-sync -r -M 120" } });
+  });
+});
+
+describe("veille programmee, notifications, Discord, club", () => {
+  test("heure de demarrage et arret apres inactivite", () => {
+    expect(valideLesReglages({ veille: { heureDeDemarrage: " 21:00 ", arretApresMinutes: 45 } }).veille).toMatchObject({
+      heureDeDemarrage: "21:00",
+      arretApresMinutes: 45,
+    });
+  });
+
+  test("notifications actives par defaut, coupables", () => {
+    expect(valideLesReglages({}).notifications).toBe(true);
+    expect(valideLesReglages({ notifications: false }).notifications).toBe(false);
+    expect(() => valideLesReglages({ notifications: "non" })).toThrow(/"notifications" : true ou false/);
+  });
+
+  test("webhook Discord : vide ou une adresse de webhook, rien d'autre", () => {
+    const adresse = "https://discord.com/api/webhooks/123456/abc-DEF_1";
+    expect(valideLesReglages({ discord: { webhook: ` ${adresse} ` } }).discord.webhook).toBe(adresse);
+    expect(valideLesReglages({}).discord.webhook).toBe("");
+    expect(() => valideLesReglages({ discord: { webhook: "https://example.com/x" } })).toThrow(/webhook : adresse https/);
+  });
+
+  test("comptes du club : pseudos sans @, sans doublon", () => {
+    expect(valideLesReglages({ club: { comptes: ["@Bloup", "Arion", "Bloup"] } }).club.comptes).toEqual(["Bloup", "Arion"]);
+    expect(() => valideLesReglages({ club: { comptes: ["a b"] } })).toThrow(/n'est pas un pseudo stat.ink/);
+    expect(ecartAuxDefauts(valideLesReglages({ club: { comptes: ["Bloup"] } }))).toEqual({ club: { comptes: ["Bloup"] } });
   });
 });
 

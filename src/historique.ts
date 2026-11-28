@@ -21,18 +21,46 @@
 
 import { createRequire } from "node:module";
 import type { DatabaseSync as BaseSqlite } from "node:sqlite";
-import { cleDuStageSplatnet, libelleDuMode, libelleDuStage } from "./libelles.fr.ts";
+import { cleDuStageSplatnet, libelleDuLobby, libelleDuMode, libelleDuStage, nomDeLArme } from "./libelles.fr.ts";
 import { idDuMatchStatink } from "./statink/client.ts";
-import type { StatinkBattle } from "./statink/types.ts";
+import type { StatinkBattle, StatinkSalmon } from "./statink/types.ts";
 import { RESULTATS_DU_PILOTE, type PartieDuPilote, type PartieSuivie } from "./veille.ts";
 
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+
+/** Les chiffres d'une partie, connus une fois son match lu sur stat.ink. */
+export type ChiffresDeLaPartie = {
+  kill?: number;
+  assist?: number;
+  death?: number;
+  special?: number;
+  inked?: number;
+  /** Salmon Run : oeufs d'or rapportes, vagues reussies. */
+  oeufs?: number;
+  vagues?: number;
+};
 
 /** Une partie de l'historique, telle que la fenetre l'affiche. */
 export type PartieDeLHistorique = Omit<PartieSuivie, "numero" | "id"> & {
   id: string;
   /** D'ou vient la partie : vue partir par la veille, ou relue sur stat.ink. */
   source: "veille" | "statink";
+  /** Nom francais du lobby. */
+  lobby?: string;
+  /** Nom francais de l'arme jouee. */
+  arme?: string;
+  chiffres?: ChiffresDeLaPartie;
+};
+
+/** Ce que la liste peut ne garder. Un champ absent ne filtre pas. */
+export type FiltreDeLHistorique = {
+  /** Cle stat.ink de la regle (`area`), ou `salmon` pour les Salmon Run. */
+  regle?: string;
+  resultat?: "victoire" | "defaite";
+  /** Seulement les envois rates. */
+  echecs?: boolean;
+  /** Seulement les parties de ce jour, `AAAA-MM-JJ` en heure locale. */
+  jour?: string;
 };
 
 export type PageDHistorique = {
@@ -79,10 +107,27 @@ export type Historique = {
   enregistreDeLaVeille: (partie: PartieDuPilote) => boolean;
   /** Enregistre des matchs lus sur stat.ink, en une transaction. */
   enregistreDeStatink: (matchs: readonly StatinkBattle[]) => void;
-  /** Les `limite` parties les plus recentes. */
-  liste: (limite: number) => PageDHistorique;
+  /** Enregistre des Salmon Run lus sur stat.ink, en une transaction. */
+  enregistreLesJobs: (jobs: readonly StatinkSalmon[]) => void;
+  /**
+   * Les `limite` parties les plus recentes qui passent le filtre. `total` les
+   * compte toutes ; la serie ne tient pas compte du filtre.
+   */
+  liste: (limite: number, filtre?: FiltreDeLHistorique) => PageDHistorique;
+  /** Les matchs gardes, du plus ancien au plus recent, depuis `depuis` (secondes). */
+  matchs: (depuis?: number) => StatinkBattle[];
+  /** Les Salmon Run gardes, du plus ancien au plus recent, depuis `depuis` (secondes). */
+  jobs: (depuis?: number) => StatinkSalmon[];
+  /** Toutes les parties, les plus recentes d'abord : pour l'export. */
+  toutes: () => PartieDeLHistorique[];
   /** Le match complet garde pour une page stat.ink, s'il a deja ete lu. */
   match: (url: string) => StatinkBattle | undefined;
+  /**
+   * Ecrit une copie coherente de la base dans `chemin`, qui ne doit pas
+   * exister : la base vit en WAL, copier son fichier tel quel pourrait en
+   * perdre les dernieres ecritures.
+   */
+  exporte: (chemin: string) => void;
   ferme: () => void;
 };
 
@@ -129,7 +174,32 @@ type Ligne = {
   url: string | null;
   message: string | null;
   source: string;
+  lobby: string | null;
+  arme: string | null;
+  arme_nom: string | null;
+  kill: number | null;
+  assist: number | null;
+  death: number | null;
+  special: number | null;
+  inked: number | null;
+  oeufs: number | null;
+  vagues: number | null;
 };
+
+/** Colonnes lues pour la fenetre : celles de la table, et les chiffres du match garde. */
+const COLONNES = `
+  uuid, nature, debut, fin, regle, regle_nom, stage, stage_nom, resultat, ko, statut, url, message, source, lobby,
+  json_extract(statink, '$.weapon.key') AS arme,
+  json_extract(statink, '$.weapon.name.en_US') AS arme_nom,
+  json_extract(statink, '$.kill') AS kill,
+  json_extract(statink, '$.assist') AS assist,
+  json_extract(statink, '$.death') AS death,
+  json_extract(statink, '$.special') AS special,
+  json_extract(statink, '$.inked') AS inked,
+  (SELECT json_extract(joueur.value, '$.golden_eggs') FROM json_each(statink, '$.players') AS joueur
+    WHERE json_extract(joueur.value, '$.me') = 1) AS oeufs,
+  json_extract(statink, '$.clear_waves') AS vagues
+`;
 
 const enIso = (secondes: number | null): string | undefined =>
   secondes === null ? undefined : new Date(secondes * 1000).toISOString();
@@ -137,11 +207,20 @@ const enIso = (secondes: number | null): string | undefined =>
 /** Une ligne de la base, traduite pour la fenetre. */
 function versLaFenetre(ligne: Ligne): PartieDeLHistorique {
   const nature = ligne.nature === "job" ? "job" : "battle";
+  const chiffres = sansIndefinis({
+    kill: ligne.kill ?? undefined,
+    assist: ligne.assist ?? undefined,
+    death: ligne.death ?? undefined,
+    special: ligne.special ?? undefined,
+    inked: ligne.inked ?? undefined,
+    oeufs: ligne.oeufs ?? undefined,
+    vagues: ligne.vagues ?? undefined,
+  });
   const champs = {
     debut: enIso(ligne.debut),
     fin: enIso(ligne.fin),
     stage:
-      nature === "battle" && (ligne.stage !== null || ligne.stage_nom !== null)
+      ligne.stage !== null || ligne.stage_nom !== null
         ? libelleDuStage(ligne.stage ?? undefined, ligne.stage_nom ?? undefined)
         : undefined,
     regle:
@@ -152,16 +231,37 @@ function versLaFenetre(ligne: Ligne): PartieDeLHistorique {
     ko: ligne.ko === null ? undefined : ligne.ko === 1,
     url: ligne.url ?? undefined,
     message: ligne.message ?? undefined,
+    lobby: nature === "battle" && ligne.lobby !== null ? libelleDuLobby(ligne.lobby) : undefined,
+    arme: ligne.arme !== null ? nomDeLArme(ligne.arme, ligne.arme_nom ?? undefined) : undefined,
+    chiffres: Object.keys(chiffres).length > 0 ? chiffres : undefined,
   };
-  // Pas de cle a `undefined` : la partie passe par IPC et se compare en JSON.
-  const definis = Object.fromEntries(Object.entries(champs).filter(([, valeur]) => valeur !== undefined));
   return {
     nature,
     id: ligne.uuid,
-    ...definis,
+    ...sansIndefinis(champs),
     statut: ligne.statut as PartieDeLHistorique["statut"],
     source: ligne.source === "statink" ? "statink" : "veille",
   };
+}
+
+/** Pas de cle a `undefined` : la partie passe par IPC et se compare en JSON. */
+function sansIndefinis<T extends Record<string, unknown>>(objet: T): Partial<T> {
+  return Object.fromEntries(Object.entries(objet).filter(([, valeur]) => valeur !== undefined)) as Partial<T>;
+}
+
+/** Un Salmon Run est reussi quand ses vagues le sont toutes : 3, ou 5 en Extra-Bonus. */
+export function jobReussi(job: Pick<StatinkSalmon, "clear_waves" | "eggstra_work">): boolean {
+  return (job.clear_waves ?? 0) >= (job.eggstra_work ? 5 : 3);
+}
+
+/** Debut du jour `AAAA-MM-JJ` en heure locale, et du lendemain, en secondes. */
+function bornesDuJour(jour: string): [number, number] | undefined {
+  const trouve = /^(\d{4})-(\d{2})-(\d{2})$/.exec(jour);
+  if (trouve === null) return undefined;
+  const debut = new Date(Number(trouve[1]), Number(trouve[2]) - 1, Number(trouve[3]));
+  const lendemain = new Date(debut);
+  lendemain.setDate(debut.getDate() + 1);
+  return [debut.getTime() / 1000, lendemain.getTime() / 1000];
 }
 
 const nomAnglais = (element: { name?: { en_US?: string } } | null | undefined): string | null =>
@@ -219,11 +319,46 @@ export function ouvreLHistorique(chemin: string, horloge: () => number = Date.no
       statink = excluded.statink
   `);
 
-  const plusRecentes = base.prepare(`
-    SELECT uuid, nature, debut, fin, regle, regle_nom, stage, stage_nom, resultat, ko, statut, url, message, source
-    FROM parties ORDER BY coalesce(debut, vu_le / 1000) DESC, vu_le DESC LIMIT :limite
-  `);
+  const ORDRE = "ORDER BY coalesce(debut, vu_le / 1000) DESC, vu_le DESC";
+  const plusRecentes = base.prepare(`SELECT ${COLONNES} FROM parties ${ORDRE} LIMIT :limite`);
+  const toutesLesLignes = base.prepare(`SELECT ${COLONNES} FROM parties ${ORDRE}`);
   const compte = base.prepare("SELECT count(*) AS total FROM parties");
+  // Chaque critere s'efface quand son parametre est NULL : une seule requete
+  // pour tous les filtres.
+  const CONDITIONS = `
+    (:regle IS NULL OR (:regle = 'salmon' AND nature = 'job') OR regle = :regle)
+    AND (:resultat IS NULL
+      OR (:resultat = 'victoire' AND resultat IN ('win', 'clear'))
+      OR (:resultat = 'defaite' AND resultat IN ('lose', 'exempted_lose', 'fail')))
+    AND (:echecs IS NULL OR statut = 'echec')
+    AND (:jour_debut IS NULL OR (coalesce(debut, vu_le / 1000) >= :jour_debut AND coalesce(debut, vu_le / 1000) < :jour_fin))
+  `;
+  const filtrees = base.prepare(`SELECT ${COLONNES} FROM parties WHERE ${CONDITIONS} ${ORDRE} LIMIT :limite`);
+  const compteFiltre = base.prepare(`SELECT count(*) AS total FROM parties WHERE ${CONDITIONS}`);
+  const matchsGardes = base.prepare(
+    "SELECT statink FROM parties WHERE nature = 'battle' AND statink IS NOT NULL AND coalesce(debut, 0) >= :depuis ORDER BY debut ASC",
+  );
+  const jobsGardes = base.prepare(
+    "SELECT statink FROM parties WHERE nature = 'job' AND statink IS NOT NULL AND coalesce(debut, 0) >= :depuis ORDER BY debut ASC",
+  );
+
+  // Un Salmon Run relu sur stat.ink : meme regle que pour les matchs.
+  const jobDeStatink = base.prepare(`
+    INSERT INTO parties (uuid, nature, debut, fin, stage, stage_nom, resultat, statut, url, statink_id, source, statink, vu_le)
+    VALUES (:uuid, 'job', :debut, :fin, :stage, :stage_nom, :resultat, 'envoyee', :url, :statink_id, 'statink', :statink, :vu_le)
+    ON CONFLICT (uuid) DO UPDATE SET
+      nature = 'job',
+      debut = coalesce(excluded.debut, debut),
+      fin = coalesce(excluded.fin, fin),
+      stage = excluded.stage,
+      stage_nom = excluded.stage_nom,
+      resultat = excluded.resultat,
+      statut = CASE WHEN statut = 'deja' THEN 'deja' ELSE 'envoyee' END,
+      url = excluded.url,
+      statink_id = excluded.statink_id,
+      message = NULL,
+      statink = excluded.statink
+  `);
   const parPage = base.prepare("SELECT statink FROM parties WHERE statink_id = :id AND statink IS NOT NULL");
 
   function enregistreDeLaVeille(partie: PartieDuPilote): boolean {
@@ -279,12 +414,55 @@ export function ouvreLHistorique(chemin: string, horloge: () => number = Date.no
     }
   }
 
-  function liste(limite: number): PageDHistorique {
+  function enregistreLesJobs(jobs: readonly StatinkSalmon[]): void {
+    const maintenant = horloge();
+    base.exec("BEGIN");
+    try {
+      for (const job of jobs) {
+        if (typeof job.uuid !== "string" || job.uuid === "") continue;
+        jobDeStatink.run({
+          uuid: job.uuid,
+          debut: job.start_at?.time ?? null,
+          fin: job.end_at?.time ?? null,
+          stage: job.stage?.key ?? null,
+          stage_nom: nomAnglais(job.stage),
+          resultat: jobReussi(job) ? "clear" : "fail",
+          url: job.url,
+          statink_id: job.id,
+          statink: JSON.stringify(job),
+          vu_le: maintenant,
+        });
+      }
+      base.exec("COMMIT");
+    } catch (erreur) {
+      base.exec("ROLLBACK");
+      throw erreur;
+    }
+  }
+
+  function liste(limite: number, filtre: FiltreDeLHistorique = {}): PageDHistorique {
     const borne = Number.isInteger(limite) && limite > 0 ? limite : 50;
     const lues = (plusRecentes.all({ limite: Math.max(borne, SERIE_MAX) }) as unknown as Ligne[]).map(versLaFenetre);
-    const { total } = compte.get() as { total: number };
-    return { parties: lues.slice(0, borne), total, serie: derniereSerie(lues) };
+    const serie = derniereSerie(lues);
+    const jour = filtre.jour === undefined ? undefined : bornesDuJour(filtre.jour);
+    const parametres = {
+      regle: filtre.regle ?? null,
+      resultat: filtre.resultat ?? null,
+      echecs: filtre.echecs === true ? 1 : null,
+      jour_debut: jour?.[0] ?? null,
+      jour_fin: jour?.[1] ?? null,
+    };
+    if (Object.values(parametres).every((valeur) => valeur === null)) {
+      const { total } = compte.get() as { total: number };
+      return { parties: lues.slice(0, borne), total, serie };
+    }
+    const parties = (filtrees.all({ ...parametres, limite: borne }) as unknown as Ligne[]).map(versLaFenetre);
+    const { total } = compteFiltre.get(parametres) as { total: number };
+    return { parties, total, serie };
   }
+
+  const relis = <T>(lignes: unknown[]): T[] =>
+    (lignes as { statink: string }[]).map((ligne) => JSON.parse(ligne.statink) as T);
 
   function match(url: string): StatinkBattle | undefined {
     const id = idDuMatchStatink(url);
@@ -293,5 +471,21 @@ export function ouvreLHistorique(chemin: string, horloge: () => number = Date.no
     return ligne === undefined ? undefined : (JSON.parse(ligne.statink) as StatinkBattle);
   }
 
-  return { enregistreDeLaVeille, enregistreDeStatink, liste, match, ferme: () => base.close() };
+  const versUnFichier = base.prepare("VACUUM INTO :chemin");
+  function exporte(chemin: string): void {
+    versUnFichier.run({ chemin });
+  }
+
+  return {
+    enregistreDeLaVeille,
+    enregistreDeStatink,
+    enregistreLesJobs,
+    liste,
+    matchs: (depuis = 0) => relis<StatinkBattle>(matchsGardes.all({ depuis })),
+    jobs: (depuis = 0) => relis<StatinkSalmon>(jobsGardes.all({ depuis })),
+    toutes: () => (toutesLesLignes.all() as unknown as Ligne[]).map(versLaFenetre),
+    match,
+    exporte,
+    ferme: () => base.close(),
+  };
 }

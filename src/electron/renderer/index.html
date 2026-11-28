@@ -293,6 +293,46 @@
                   chaque « Voir plus ». De 5 à 200.
                 </p>
               </div>
+              <div class="champ">
+                <label for="reglage-veille-heure">Lancer la veille chaque jour à</label>
+                <input type="time" id="reglage-veille-heure" />
+                <p class="reglages__aide">Si l'application est ouverte à cette heure. Vide : jamais.</p>
+              </div>
+              <div class="champ">
+                <label for="reglage-veille-arret">Arrêter la veille après (minutes sans partie)</label>
+                <input type="number" id="reglage-veille-arret" min="0" max="600" step="5" />
+                <p class="reglages__aide">0 : jamais. La série finie, inutile de laisser tourner s3s.</p>
+              </div>
+              <label class="section">
+                <input type="checkbox" id="reglage-notifications" />
+                Notifications : partie envoyée (fenêtre en arrière-plan), envoi raté, série terminée, veille arrêtée
+              </label>
+            </fieldset>
+
+            <fieldset class="reglages__groupe">
+              <legend>Discord et club</legend>
+              <div class="champ">
+                <label for="reglage-discord-webhook">Webhook Discord</label>
+                <input
+                  type="url"
+                  id="reglage-discord-webhook"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="https://discord.com/api/webhooks/…"
+                />
+                <p class="reglages__aide">
+                  Paramètres du salon → Intégrations → Webhooks. Rempli, la fiche d'une session
+                  propose « Envoyer sur Discord » (compte rendu et planche).
+                </p>
+              </div>
+              <div class="champ">
+                <label for="reglage-club-comptes">Comptes du club</label>
+                <input type="text" id="reglage-club-comptes" autocomplete="off" spellcheck="false" placeholder="Bloup, Arion" />
+                <p class="reglages__aide">
+                  Pseudos stat.ink, séparés par des virgules (12 au plus). Comparés dans l'onglet
+                  « Statistiques ».
+                </p>
+              </div>
             </fieldset>
 
             <fieldset class="reglages__groupe">
@@ -345,6 +385,9 @@
             <button type="button" role="tab" class="onglet-principal" id="onglet-envois" aria-controls="envois">
               Parties envoyées<span class="onglet-principal__pastille" id="onglet-envois-pastille" title="Nouvelle partie" hidden></span>
             </button>
+            <button type="button" role="tab" class="onglet-principal" id="onglet-statistiques" aria-controls="statistiques">
+              Statistiques
+            </button>
           </div>
 
           <!--
@@ -352,7 +395,7 @@
             plus recente en tete. Une partie de match se deplie sur ses
             statistiques.
           -->
-          <section class="envois" id="envois" role="tabpanel" aria-labelledby="onglet-envois" hidden>
+          <section class="envois" id="envois" role="tabpanel" aria-labelledby="onglet-envois">
             <header class="envois__entete">
               <span class="envois__statut" id="envois-statut"></span>
             </header>
@@ -363,6 +406,29 @@
             <!-- La serie d'un coup d'oeil, dans l'ordre ou elle a ete jouee. -->
             <ol class="envois__frise" id="envois-frise" aria-hidden="true"></ol>
             <button type="button" class="bouton--discret envois__recuperer" id="bouton-envois-recuperer" hidden></button>
+            <p class="envois__fin-de-serie" id="envois-fin-de-serie" role="status" hidden>
+              Série terminée : 30 minutes sans partie. Récupérez-la pour en faire le compte rendu.
+            </p>
+            <!-- Filtrent la liste ; la serie au-dessus reste entiere. -->
+            <div class="envois__filtres" role="group" aria-label="Filtrer les parties">
+              <select id="envois-filtre-mode" aria-label="Mode">
+                <option value="">Tous les modes</option>
+                <option value="area">Défense de Zone</option>
+                <option value="yagura">Expédition Risquée</option>
+                <option value="hoko">Mission Bazookarpe</option>
+                <option value="asari">Pluie de Palourdes</option>
+                <option value="nawabari">Guerre de Territoire</option>
+                <option value="salmon">Salmon Run</option>
+              </select>
+              <select id="envois-filtre-resultat" aria-label="Résultat">
+                <option value="">Tous les résultats</option>
+                <option value="victoire">Victoires</option>
+                <option value="defaite">Défaites</option>
+              </select>
+              <input type="date" id="envois-filtre-jour" aria-label="Jour" />
+              <label class="envois__filtre-case"><input type="checkbox" id="envois-filtre-echecs" /> Échecs seulement</label>
+              <button type="button" class="bouton--discret" id="bouton-envois-filtre-efface" hidden>Tout afficher</button>
+            </div>
             <!-- Les parties gardees, jour par jour, la plus recente en tete. -->
             <ol class="envois__liste" id="envois-liste"></ol>
             <p class="envois__pied">
@@ -372,7 +438,7 @@
             </p>
           </section>
 
-          <div id="panneau-session" role="tabpanel" aria-labelledby="onglet-session">
+          <div id="panneau-session" role="tabpanel" aria-labelledby="onglet-session" hidden>
           <form class="formulaire" id="formulaire" novalidate>
             <div class="champ">
               <label for="champ-nom">Nom de la session</label>
@@ -464,6 +530,24 @@
             <button type="submit" id="bouton-previsualiser">Prévisualiser</button>
           </form>
           </div>
+
+          <!-- Statistiques sur l'historique (voir statistiques.js). -->
+          <section class="stats" id="statistiques" role="tabpanel" aria-labelledby="onglet-statistiques" hidden>
+            <div class="stats__barre">
+              <div class="stats__periodes" role="radiogroup" aria-label="Période" id="stats-periodes">
+                <button type="button" role="radio" data-periode="7" aria-checked="false">7 jours</button>
+                <button type="button" role="radio" data-periode="30" aria-checked="true">30 jours</button>
+                <button type="button" role="radio" data-periode="90" aria-checked="false">90 jours</button>
+                <button type="button" role="radio" data-periode="tout" aria-checked="false">Tout</button>
+              </div>
+              <span class="stats__etat" id="stats-etat" role="status"></span>
+              <button type="button" class="bouton--discret" id="bouton-stats-importer" title="Lire tout le journal du compte sur stat.ink, page par page (quelques minutes)">
+                Tout récupérer depuis stat.ink
+              </button>
+              <button type="button" class="bouton--discret" id="bouton-stats-csv">Exporter en CSV</button>
+            </div>
+            <div class="stats__contenu" id="stats-contenu"></div>
+          </section>
         </div>
 
         <div id="vue-apercu" hidden>
@@ -548,6 +632,10 @@
               </button>
               <button type="button" class="bouton--discret" id="bouton-planche-ouvrir" hidden>
                 Ouvrir le dossier
+              </button>
+              <button type="button" class="bouton--discret" id="bouton-discord" hidden disabled
+                title="Envoie le compte rendu, et la planche si elle est fabriquée, sur le salon Discord des réglages">
+                Envoyer sur Discord
               </button>
             </div>
             <label class="section planche__option">
