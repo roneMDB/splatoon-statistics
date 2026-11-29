@@ -5,7 +5,7 @@ Pistes notées le 28/11/2026. ✅ = fait, ⏸ = pas fait (raison donnée).
 ## Statistiques sur l'historique
 
 - ✅ Récupérer tout l'historique du compte (« Tout récupérer depuis stat.ink »).
-- ✅ Onglet « Statistiques » : par mode, stage, arme, lobby ; période 7/30/90 j ou tout.
+- ✅ Onglet « Statistiques » : par mode, stage, arme, lobby ; période ce jour, 7/30/90 j, tout, ou entre deux dates et heures.
 - ✅ Tendance série après série (taux de victoire, morts).
 - ✅ Grille mode × stage en couleurs.
 - ✅ Fatigue : selon le rang dans la série et l'heure.

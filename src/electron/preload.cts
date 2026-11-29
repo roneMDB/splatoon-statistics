@@ -156,7 +156,7 @@ contextBridge.exposeInMainWorld("splatoonApi", {
     };
   },
 
-  statistiques: (periode: string) => ipcRenderer.invoke(CANAUX.statistiques, periode),
+  statistiques: (periode: string | { du: number; au: number }) => ipcRenderer.invoke(CANAUX.statistiques, periode),
 
   statistiquesRotation: () => ipcRenderer.invoke(CANAUX.statistiquesRotation),
 

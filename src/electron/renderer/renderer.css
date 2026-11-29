@@ -1823,6 +1823,23 @@ h3.apercu__titre {
   border-color: var(--accent);
 }
 
+.stats__dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--texte-doux);
+}
+
+.stats__dates input {
+  font-size: 12.5px;
+  padding: 3px 6px;
+  width: auto;
+}
+
+.stats__dates--active input {
+  border-color: var(--accent);
+}
+
 .stats__barre > .bouton--discret {
   font-size: 12.5px;
   padding: 4px 12px 3px;

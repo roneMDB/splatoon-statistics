@@ -40,6 +40,8 @@ export const elements = {
   ongletStatistiques: /** @type {HTMLButtonElement} */ (document.getElementById("onglet-statistiques")),
   statistiques: /** @type {HTMLElement} */ (document.getElementById("statistiques")),
   statsPeriodes: /** @type {HTMLElement} */ (document.getElementById("stats-periodes")),
+  statsDu: /** @type {HTMLInputElement} */ (document.getElementById("stats-du")),
+  statsAu: /** @type {HTMLInputElement} */ (document.getElementById("stats-au")),
   statsEtat: /** @type {HTMLElement} */ (document.getElementById("stats-etat")),
   statsContenu: /** @type {HTMLElement} */ (document.getElementById("stats-contenu")),
   boutonStatsImporter: /** @type {HTMLButtonElement} */ (document.getElementById("bouton-stats-importer")),

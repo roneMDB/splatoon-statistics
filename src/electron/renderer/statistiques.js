@@ -20,7 +20,8 @@ import { aLOuvertureDe, ongletCourant } from "./onglets.js";
 /** Parties au-dessous desquelles un taux n'est pas mis en avant. */
 const ECHANTILLON_MIN = 5;
 
-/** @type {string} */
+/** Une periode proposee (`jour`, `7`…) ou deux bornes choisies (ms). */
+/** @type {string | { du: number; au: number }} */
 let periode = "30";
 
 /** Vrai quand l'historique a change depuis le dernier calcul. */
@@ -234,6 +235,10 @@ function courbe(points, axe) {
 /** @param {string} iso */
 const dateCourte = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
 
+/** Une date avec l'annee si elle n'est pas l'annee en cours. @param {string} iso */
+const dateDatee = (iso) =>
+  new Date(iso).getFullYear() === new Date().getFullYear() ? dateCourte(iso) : new Date(iso).toLocaleDateString("fr-FR");
+
 /** @param {string} iso */
 const heureCourte = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
@@ -257,7 +262,7 @@ function carteBilan(ecran) {
     "Bilan",
     ecran.stats.du === undefined
       ? "Aucune partie sur la période."
-      : `Du ${dateCourte(ecran.stats.du)} au ${dateCourte(ecran.stats.au ?? ecran.stats.du)}.`,
+      : `Du ${dateDatee(ecran.stats.du)} au ${dateDatee(ecran.stats.au ?? ecran.stats.du)}.`,
     "stats__carte--large",
   );
   c.append(
@@ -819,11 +824,38 @@ elements.statsPeriodes.addEventListener("click", (evenement) => {
   const choisie = bouton?.dataset["periode"];
   if (choisie === undefined) return;
   periode = choisie;
+  coche(bouton);
+  elements.statsDu.value = "";
+  elements.statsAu.value = "";
+  elements.statsDu.parentElement?.classList.remove("stats__dates--active");
+  charge();
+});
+
+/** @param {Element | null | undefined} bouton  le bouton de periode coche, aucun si dates choisies */
+function coche(bouton) {
   for (const autre of elements.statsPeriodes.querySelectorAll("button")) {
     autre.setAttribute("aria-checked", String(autre === bouton));
   }
+}
+
+// Entre deux dates : il faut le debut ; sans fin, jusqu'a maintenant.
+function surLesDates() {
+  const du = Date.parse(elements.statsDu.value);
+  if (Number.isNaN(du)) return;
+  const auSaisi = Date.parse(elements.statsAu.value);
+  // La minute de fin est comprise.
+  const au = Number.isNaN(auSaisi) ? Date.now() + 60_000 : auSaisi + 60_000;
+  if (au <= du) {
+    elements.statsEtat.textContent = "La fin doit venir après le début.";
+    return;
+  }
+  periode = { du, au };
+  coche(undefined);
+  elements.statsDu.parentElement?.classList.add("stats__dates--active");
   charge();
-});
+}
+elements.statsDu.addEventListener("change", surLesDates);
+elements.statsAu.addEventListener("change", surLesDates);
 
 elements.boutonStatsImporter.addEventListener("click", () => {
   elements.boutonStatsImporter.disabled = true;

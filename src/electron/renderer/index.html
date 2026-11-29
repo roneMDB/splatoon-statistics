@@ -535,10 +535,16 @@
           <section class="stats" id="statistiques" role="tabpanel" aria-labelledby="onglet-statistiques" hidden>
             <div class="stats__barre">
               <div class="stats__periodes" role="radiogroup" aria-label="Période" id="stats-periodes">
+                <button type="button" role="radio" data-periode="jour" aria-checked="false">Ce jour</button>
                 <button type="button" role="radio" data-periode="7" aria-checked="false">7 jours</button>
                 <button type="button" role="radio" data-periode="30" aria-checked="true">30 jours</button>
                 <button type="button" role="radio" data-periode="90" aria-checked="false">90 jours</button>
                 <button type="button" role="radio" data-periode="tout" aria-checked="false">Tout</button>
+              </div>
+              <div class="stats__dates" role="group" aria-label="Entre deux dates">
+                <input type="datetime-local" id="stats-du" aria-label="Du" title="Du" />
+                <span aria-hidden="true">→</span>
+                <input type="datetime-local" id="stats-au" aria-label="Au" title="Au (laisser vide : jusqu'à maintenant)" />
               </div>
               <span class="stats__etat" id="stats-etat" role="status"></span>
               <button type="button" class="bouton--discret" id="bouton-stats-importer" title="Lire tout le journal du compte sur stat.ink, page par page (quelques minutes)">

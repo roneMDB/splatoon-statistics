@@ -114,10 +114,10 @@ export type Historique = {
    * compte toutes ; la serie ne tient pas compte du filtre.
    */
   liste: (limite: number, filtre?: FiltreDeLHistorique) => PageDHistorique;
-  /** Les matchs gardes, du plus ancien au plus recent, depuis `depuis` (secondes). */
-  matchs: (depuis?: number) => StatinkBattle[];
-  /** Les Salmon Run gardes, du plus ancien au plus recent, depuis `depuis` (secondes). */
-  jobs: (depuis?: number) => StatinkSalmon[];
+  /** Les matchs gardes, du plus ancien au plus recent, commences entre `depuis` et `jusqua` exclu (secondes). */
+  matchs: (depuis?: number, jusqua?: number) => StatinkBattle[];
+  /** Les Salmon Run gardes, du plus ancien au plus recent, commences entre `depuis` et `jusqua` exclu (secondes). */
+  jobs: (depuis?: number, jusqua?: number) => StatinkSalmon[];
   /** Toutes les parties, les plus recentes d'abord : pour l'export. */
   toutes: () => PartieDeLHistorique[];
   /** Le match complet garde pour une page stat.ink, s'il a deja ete lu. */
@@ -336,10 +336,12 @@ export function ouvreLHistorique(chemin: string, horloge: () => number = Date.no
   const filtrees = base.prepare(`SELECT ${COLONNES} FROM parties WHERE ${CONDITIONS} ${ORDRE} LIMIT :limite`);
   const compteFiltre = base.prepare(`SELECT count(*) AS total FROM parties WHERE ${CONDITIONS}`);
   const matchsGardes = base.prepare(
-    "SELECT statink FROM parties WHERE nature = 'battle' AND statink IS NOT NULL AND coalesce(debut, 0) >= :depuis ORDER BY debut ASC",
+    "SELECT statink FROM parties WHERE nature = 'battle' AND statink IS NOT NULL AND coalesce(debut, 0) >= :depuis " +
+      "AND (:jusqua IS NULL OR coalesce(debut, 0) < :jusqua) ORDER BY debut ASC",
   );
   const jobsGardes = base.prepare(
-    "SELECT statink FROM parties WHERE nature = 'job' AND statink IS NOT NULL AND coalesce(debut, 0) >= :depuis ORDER BY debut ASC",
+    "SELECT statink FROM parties WHERE nature = 'job' AND statink IS NOT NULL AND coalesce(debut, 0) >= :depuis " +
+      "AND (:jusqua IS NULL OR coalesce(debut, 0) < :jusqua) ORDER BY debut ASC",
   );
 
   // Un Salmon Run relu sur stat.ink : meme regle que pour les matchs.
@@ -481,8 +483,8 @@ export function ouvreLHistorique(chemin: string, horloge: () => number = Date.no
     enregistreDeStatink,
     enregistreLesJobs,
     liste,
-    matchs: (depuis = 0) => relis<StatinkBattle>(matchsGardes.all({ depuis })),
-    jobs: (depuis = 0) => relis<StatinkSalmon>(jobsGardes.all({ depuis })),
+    matchs: (depuis = 0, jusqua?: number) => relis<StatinkBattle>(matchsGardes.all({ depuis, jusqua: jusqua ?? null })),
+    jobs: (depuis = 0, jusqua?: number) => relis<StatinkSalmon>(jobsGardes.all({ depuis, jusqua: jusqua ?? null })),
     toutes: () => (toutesLesLignes.all() as unknown as Ligne[]).map(versLaFenetre),
     match,
     exporte,

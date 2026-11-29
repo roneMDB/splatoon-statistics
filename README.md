@@ -91,7 +91,8 @@ remplit de nouveau à la relecture suivante. La sauvegarde en garde une copie
 ### Statistiques
 
 L'onglet **Statistiques** calcule tout sur l'historique, sans réseau, pour une
-période (7, 30, 90 jours ou tout) : bilan (taux de victoire, K/A/M, spéciaux,
+période (ce jour depuis minuit, 7, 30, 90 jours, tout, ou entre deux dates et heures ;
+sans heure de fin, jusqu'à maintenant) : bilan (taux de victoire, K/A/M, spéciaux,
 encrage face à la moyenne du lobby, rang moyen dans l'équipe, KO, parties
 serrées, durée), puis par mode, par stage, par arme et par lobby ; une grille
 mode × stage colorée du rose (ça coûte) au jaune (ça tient) ; la courbe série

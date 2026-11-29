@@ -226,6 +226,8 @@ describe("historique : chiffres, filtres, Salmon Run", () => {
     ]);
     expect(historique.matchs().map((m) => m.uuid)).toEqual(["u-ancien", DU_PILOTE.id]);
     expect(historique.matchs(2_000).map((m) => m.uuid)).toEqual([DU_PILOTE.id]);
+    expect(historique.matchs(0, 2_000).map((m) => m.uuid)).toEqual(["u-ancien"]);
+    expect(historique.jobs(0, 2_000)).toEqual([]);
     expect(historique.toutes()).toHaveLength(2);
   });
 });

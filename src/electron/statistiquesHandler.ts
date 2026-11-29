@@ -20,12 +20,31 @@ import {
 } from "../statistiques.ts";
 import type { StatinkBattle } from "../statink/types.ts";
 
-/** Periodes proposees, en jours ; `tout` : toute la base. */
-export const PERIODES = ["7", "30", "90", "tout"] as const;
-export type Periode = (typeof PERIODES)[number];
+/**
+ * Periodes proposees : `jour` depuis minuit (heure locale), un nombre de
+ * jours, `tout` : toute la base.
+ */
+export const PERIODES = ["jour", "7", "30", "90", "tout"] as const;
+/** Une periode proposee, ou deux bornes choisies (ms, `au` exclu). */
+export type Periode = (typeof PERIODES)[number] | { du: number; au: number };
 
 export function estUnePeriode(valeur: unknown): valeur is Periode {
-  return typeof valeur === "string" && (PERIODES as readonly string[]).includes(valeur);
+  if (typeof valeur === "string") return (PERIODES as readonly string[]).includes(valeur);
+  if (typeof valeur !== "object" || valeur === null) return false;
+  const { du, au } = valeur as Record<string, unknown>;
+  return typeof du === "number" && typeof au === "number" && Number.isFinite(du) && Number.isFinite(au) && du < au;
+}
+
+/** Les bornes d'une periode, en secondes ; `jusqua` absent : jusqu'a maintenant. */
+export function bornesDe(periode: Periode, maintenant: number): { depuis: number; jusqua?: number } {
+  if (typeof periode === "object") return { depuis: Math.floor(periode.du / 1000), jusqua: Math.ceil(periode.au / 1000) };
+  if (periode === "tout") return { depuis: 0 };
+  if (periode === "jour") {
+    const minuit = new Date(maintenant);
+    minuit.setHours(0, 0, 0, 0);
+    return { depuis: Math.floor(minuit.getTime() / 1000) };
+  }
+  return { depuis: Math.floor(maintenant / 1000) - Number(periode) * 24 * 3600 };
 }
 
 export type EcranDesStatistiques = {
@@ -62,16 +81,13 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
   let horaires: { lus: number; valeur: Promise<unknown> } | undefined;
   let club: { lus: number; valeur: Promise<CompteDuClub[]> } | undefined;
 
-  function depuis(periode: Periode): number {
-    return periode === "tout" ? 0 : Math.floor(horloge() / 1000) - Number(periode) * 24 * 3600;
-  }
-
   async function ecran(periode: Periode): Promise<EcranDesStatistiques> {
     const base = dependances.base();
-    const matchs = base.matchs(depuis(periode));
+    const { depuis, jusqua } = bornesDe(periode, horloge());
+    const matchs = base.matchs(depuis, jusqua);
     return {
       periode,
-      stats: calculeLesStatistiques(matchs, base.jobs(depuis(periode))),
+      stats: calculeLesStatistiques(matchs, base.jobs(depuis, jusqua)),
       objectifs: objectifsParSerie(matchs, dependances.objectifsParArme),
       sessions: bilanDesSessions(await dependances.sessions()),
       matchsGardes: periode === "tout" ? matchs.length : base.matchs().length,

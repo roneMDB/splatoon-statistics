@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
-import { creeLeGestionnaireDeStatistiques, DUREE_DU_CACHE_MS, estUnePeriode } from "../../src/electron/statistiquesHandler.ts";
+import { bornesDe, creeLeGestionnaireDeStatistiques, DUREE_DU_CACHE_MS, estUnePeriode } from "../../src/electron/statistiquesHandler.ts";
 import { ouvreLHistorique } from "../../src/historique.ts";
 import type { StatinkBattle } from "../../src/statink/types.ts";
 
@@ -55,6 +55,24 @@ describe("gestionnaire de statistiques", () => {
     expect((await g.ecran("30")).matchsGardes).toBe(2);
     expect(estUnePeriode("30")).toBe(true);
     expect(estUnePeriode("365")).toBe(false);
+  });
+
+  test("deux bornes choisies, ou ce jour depuis minuit", async () => {
+    const { g } = cree();
+    const jour = 86_400_000;
+    expect((await g.ecran({ du: MAINTENANT - 41 * jour, au: MAINTENANT - 39 * jour })).stats.global).toMatchObject({
+      parties: 1,
+      defaites: 1,
+    });
+    expect((await g.ecran({ du: MAINTENANT - 2 * jour, au: MAINTENANT })).stats.global.parties).toBe(1);
+    expect((await g.ecran("jour")).stats.global.parties).toBe(0);
+    const minuit = new Date(MAINTENANT);
+    minuit.setHours(0, 0, 0, 0);
+    expect(bornesDe("jour", MAINTENANT)).toEqual({ depuis: minuit.getTime() / 1000 });
+    expect(estUnePeriode("jour")).toBe(true);
+    expect(estUnePeriode({ du: 2, au: 1 })).toBe(false);
+    expect(estUnePeriode({ du: 1, au: Number.NaN })).toBe(false);
+    expect(estUnePeriode({ du: 1, au: 2 })).toBe(true);
   });
 
   test("la rotation porte mon bilan, et n'est relue qu'apres le cache", async () => {
