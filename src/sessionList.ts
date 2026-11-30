@@ -40,6 +40,11 @@ export type SessionSummary = {
   window: { from: string; to: string };
   battleCount: number;
   results: SessionResults;
+  /**
+   * Les `uuid` stat.ink des matchs gardes, pour retrouver la session dans
+   * l'historique. Absent d'un resume d'avant leur ajout.
+   */
+  matchs?: string[];
 };
 
 export type ListSessionsResult = {
@@ -86,11 +91,13 @@ export function summarizeSessionFile(
     window: { from: file.window.from, to: file.window.to },
     battleCount: file.battleCount,
     results: tallyResults(file.battles),
+    matchs: file.battles.map((battle) => battle.uuid),
   };
 }
 
 /**
- * Index des resumes, ecrit a cote des sessions. Un point en tete : il n'est
+ * Index des resumes, ecrit a cote des sessions. Version 2 : les resumes
+ * portent les `uuid` des matchs ; un index plus ancien se reconstruit. Un point en tete : il n'est
  * pas une session, et l'inventaire ignore les fichiers caches.
  */
 export const FICHIER_DES_RESUMES = ".resumes.json";
@@ -102,7 +109,7 @@ export const FICHIER_DES_RESUMES = ".resumes.json";
  * et analyserait toute l'archive pour n'en garder que quelques champs.
  */
 type IndexDesResumes = {
-  version: 1;
+  version: 2;
   fichiers: Record<string, { mtimeMs: number; size: number; resume: Omit<SessionSummary, "path"> }>;
 };
 
@@ -110,7 +117,7 @@ type IndexDesResumes = {
 async function litLIndex(outDir: string): Promise<IndexDesResumes["fichiers"]> {
   try {
     const index = JSON.parse(await readFile(join(outDir, FICHIER_DES_RESUMES), "utf8")) as IndexDesResumes;
-    if (index?.version === 1 && index.fichiers !== null && typeof index.fichiers === "object") {
+    if (index?.version === 2 && index.fichiers !== null && typeof index.fichiers === "object") {
       return index.fichiers;
     }
   } catch {
@@ -176,7 +183,7 @@ export async function listSessions(
   }
 
   if (indexChange || Object.keys(ancien).length !== Object.keys(index).length) {
-    const contenu: IndexDesResumes = { version: 1, fichiers: index };
+    const contenu: IndexDesResumes = { version: 2, fichiers: index };
     await writeFile(join(outDir, FICHIER_DES_RESUMES), `${JSON.stringify(contenu)}\n`, "utf8").catch(
       () => {},
     );

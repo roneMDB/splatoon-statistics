@@ -95,7 +95,7 @@ describe("tallyResults", () => {
 });
 
 describe("summarizeSessionFile", () => {
-  test("retient les metadonnees et le bilan, jamais les matchs", () => {
+  test("retient les metadonnees, le bilan et les uuid, jamais les matchs", () => {
     const file = buildSessionFile({
       user: "Gloup",
       name: "Scrim contre Les Corsaires",
@@ -119,6 +119,7 @@ describe("summarizeSessionFile", () => {
       },
       battleCount: 2,
       results: { win: 1, lose: 1, draw: 0 },
+      matchs: ["a", "b"],
     });
     expect(resume).not.toHaveProperty("battles");
   });

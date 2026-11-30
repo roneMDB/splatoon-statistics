@@ -64,7 +64,7 @@ import { creeLaSauvegarde, destinationDeSauvegarde } from "../sauvegarde.ts";
 import { creeLaVeille } from "./veilleHandler.ts";
 import { creeLeGestionnaireDHistorique } from "./historiqueHandler.ts";
 import { ouvreLHistorique, PAUSE_ENTRE_SERIES_MS, type FiltreDeLHistorique } from "../historique.ts";
-import { creeLeGestionnaireDeStatistiques, estUnePeriode } from "./statistiquesHandler.ts";
+import { creeLeGestionnaireDeStatistiques, lisLesFiltres } from "./statistiquesHandler.ts";
 import { creeLesAutomatismes } from "./automatismes.ts";
 import { litLesHoraires } from "../rotation.ts";
 import { enCsv } from "../exportCsv.ts";
@@ -358,9 +358,7 @@ const statistiques = creeLeGestionnaireDeStatistiques({
   litLesDerniers: (compte) => fetchBattlePage({ user: compte, page: 1 }),
 });
 
-ipcMain.handle(IPC.statistiques, (_event, periode: unknown) =>
-  statistiques.ecran(estUnePeriode(periode) ? periode : "30"),
-);
+ipcMain.handle(IPC.statistiques, (_event, filtres: unknown) => statistiques.ecran(lisLesFiltres(filtres)));
 
 ipcMain.handle(IPC.statistiquesRotation, () => statistiques.rotation());
 

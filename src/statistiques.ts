@@ -240,6 +240,37 @@ function arme(match: StatinkBattle) {
   return weapon === null || weapon === undefined ? undefined : { cle: weapon.key, nom: nomDeLArme(weapon.key, nomEn(weapon)) };
 }
 
+/** Criteres sur les matchs : des cles stat.ink, absentes quand on prend tout. */
+export type CriteresDeMatch = { lobby?: string; mode?: string; stage?: string; arme?: string };
+
+const CRITERES = { lobby, mode, stage, arme } as const;
+
+/** Les matchs qui repondent a tous les criteres donnes. */
+export function filtreLesMatchs(matchs: readonly StatinkBattle[], criteres: CriteresDeMatch): StatinkBattle[] {
+  const actifs = (Object.keys(CRITERES) as (keyof CriteresDeMatch)[]).filter((cle) => criteres[cle] !== undefined);
+  return matchs.filter((match) => actifs.every((cle) => CRITERES[cle](match)?.cle === criteres[cle]));
+}
+
+export type ValeurProposee = { cle: string; nom: string; parties: number };
+
+/** Ce qu'on peut choisir dans chaque critere : les valeurs vues dans `matchs`, par ordre alphabetique. */
+export function valeursPresentes(
+  matchs: readonly StatinkBattle[],
+): Record<"lobbies" | "modes" | "stages" | "armes", ValeurProposee[]> {
+  const liste = (cleDe: (match: StatinkBattle) => { cle: string; nom: string } | undefined) => {
+    const vues = new Map<string, ValeurProposee>();
+    for (const match of matchs) {
+      const quoi = cleDe(match);
+      if (quoi === undefined) continue;
+      const ligne = vues.get(quoi.cle) ?? { ...quoi, parties: 0 };
+      ligne.parties += 1;
+      vues.set(quoi.cle, ligne);
+    }
+    return [...vues.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  };
+  return { lobbies: liste(lobby), modes: liste(mode), stages: liste(stage), armes: liste(arme) };
+}
+
 const debutDe = (match: StatinkBattle) => match.start_at?.time;
 const finDe = (match: StatinkBattle) => match.end_at?.time ?? match.start_at?.time;
 const enIso = (secondes: number | undefined) => (secondes === undefined ? undefined : new Date(secondes * 1000).toISOString());

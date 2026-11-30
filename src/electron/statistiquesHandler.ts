@@ -13,12 +13,14 @@ import type { SessionSummary } from "../sessionList.ts";
 import {
   bilanDesSessions,
   calculeLesStatistiques,
+  filtreLesMatchs,
   objectifsParSerie,
+  valeursPresentes,
   type Groupe,
   type ObjectifsDeLaSerie,
   type Statistiques,
 } from "../statistiques.ts";
-import type { StatinkBattle } from "../statink/types.ts";
+import type { StatinkBattle, StatinkSalmon } from "../statink/types.ts";
 
 /**
  * Periodes proposees : `jour` depuis minuit (heure locale), un nombre de
@@ -47,8 +49,119 @@ export function bornesDe(periode: Periode, maintenant: number): { depuis: number
   return { depuis: Math.floor(maintenant / 1000) - Number(periode) * 24 * 3600 };
 }
 
-export type EcranDesStatistiques = {
+/**
+ * Le type de partie : un lobby (`lobby:xmatch`), un type de session
+ * enregistree (`session:scrim`, les matchs joues dans sa fenetre), ou
+ * `salmon` pour les seuls Salmon Run.
+ */
+export type TypeDePartie = `lobby:${string}` | `session:${string}` | "salmon";
+
+/** Ce que la fenetre filtre. Un critere absent : tout. */
+export type Filtres = {
   periode: Periode;
+  type?: TypeDePartie;
+  mode?: string;
+  stage?: string;
+  arme?: string;
+};
+
+const CLE = /^[\w.-]{1,64}$/;
+
+function estUnType(valeur: unknown): valeur is TypeDePartie {
+  if (valeur === "salmon") return true;
+  if (typeof valeur !== "string") return false;
+  const [genre, cle, ...reste] = valeur.split(":");
+  return reste.length === 0 && (genre === "lobby" || genre === "session") && cle !== undefined && CLE.test(cle);
+}
+
+/** Les filtres envoyes par la fenetre ; ce qui ne se lit pas est ignore (30 jours, tout le reste). */
+export function lisLesFiltres(valeur: unknown): Filtres {
+  const brut = typeof valeur === "object" && valeur !== null ? (valeur as Record<string, unknown>) : {};
+  const filtres: Filtres = { periode: estUnePeriode(brut["periode"]) ? brut["periode"] : "30" };
+  if (estUnType(brut["type"])) filtres.type = brut["type"];
+  for (const cle of ["mode", "stage", "arme"] as const) {
+    const lue = brut[cle];
+    if (typeof lue === "string" && CLE.test(lue)) filtres[cle] = lue;
+  }
+  return filtres;
+}
+
+export type Proposition = { cle: string; nom: string; parties: number };
+
+/** Ce que chaque filtre propose, d'apres toute la base et les sessions enregistrees. */
+export type ChoixDesFiltres = {
+  types: { groupe: string; valeurs: Proposition[] }[];
+  modes: Proposition[];
+  stages: Proposition[];
+  armes: Proposition[];
+};
+
+/**
+ * Les matchs des sessions du type donne : ceux que la session a gardes (une
+ * session ne prend que son lobby, et peut avoir ete retouchee), ou a defaut
+ * ceux joues dans sa fenetre.
+ */
+function dansLesSessions(matchs: readonly StatinkBattle[], sessions: readonly SessionSummary[], type: string): StatinkBattle[] {
+  const uuids = new Set<string>();
+  const fenetres: { du: number; au: number }[] = [];
+  for (const session of sessions) {
+    if (session.type !== type) continue;
+    if (session.matchs !== undefined) for (const uuid of session.matchs) uuids.add(uuid);
+    else fenetres.push({ du: Date.parse(session.window.from) / 1000, au: Date.parse(session.window.to) / 1000 });
+  }
+  return matchs.filter((match) => {
+    if (uuids.has(match.uuid)) return true;
+    const debut = match.start_at?.time;
+    return debut !== undefined && fenetres.some(({ du, au }) => debut >= du && debut <= au);
+  });
+}
+
+/** Applique les filtres aux matchs et aux Salmon Run d'une periode. */
+export function appliqueLesFiltres(
+  matchs: readonly StatinkBattle[],
+  jobs: readonly StatinkSalmon[],
+  filtres: Filtres,
+  sessions: readonly SessionSummary[],
+): { matchs: StatinkBattle[]; jobs: StatinkSalmon[] } {
+  const { type, mode, stage, arme } = filtres;
+  if (type === "salmon") return { matchs: [], jobs: [...jobs] };
+  const lobby = type?.startsWith("lobby:") ? type.slice("lobby:".length) : undefined;
+  let retenus = filtreLesMatchs(matchs, {
+    ...(lobby !== undefined ? { lobby } : {}),
+    ...(mode !== undefined ? { mode } : {}),
+    ...(stage !== undefined ? { stage } : {}),
+    ...(arme !== undefined ? { arme } : {}),
+  });
+  if (type?.startsWith("session:")) retenus = dansLesSessions(retenus, sessions, type.slice("session:".length));
+  // Un critere de match ecarte les Salmon Run, qui n'en ont ni lobby ni mode.
+  const sansCritere = type === undefined && mode === undefined && stage === undefined && arme === undefined;
+  return { matchs: retenus, jobs: sansCritere ? [...jobs] : [] };
+}
+
+function choixDesFiltres(
+  matchs: readonly StatinkBattle[],
+  jobs: number,
+  sessions: readonly SessionSummary[],
+): ChoixDesFiltres {
+  const { lobbies, modes, stages, armes } = valeursPresentes(matchs);
+  const typesDeSession = new Map<string, Proposition>();
+  for (const session of sessions) {
+    if (session.type === undefined) continue;
+    const ligne = typesDeSession.get(session.type) ?? { cle: `session:${session.type}`, nom: `Session ${session.type}`, parties: 0 };
+    ligne.parties += session.battleCount;
+    typesDeSession.set(session.type, ligne);
+  }
+  const types: ChoixDesFiltres["types"] = [
+    { groupe: "En ligne", valeurs: lobbies.map((l) => ({ ...l, cle: `lobby:${l.cle}` })) },
+    { groupe: "Sessions enregistrées", valeurs: [...typesDeSession.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")) },
+    { groupe: "Salmon Run", valeurs: jobs > 0 ? [{ cle: "salmon", nom: "Salmon Run", parties: jobs }] : [] },
+  ];
+  return { types: types.filter((t) => t.valeurs.length > 0), modes, stages, armes };
+}
+
+export type EcranDesStatistiques = {
+  filtres: Filtres;
+  choix: ChoixDesFiltres;
   stats: Statistiques;
   objectifs: ObjectifsDeLaSerie[];
   sessions: ReturnType<typeof bilanDesSessions>;
@@ -81,16 +194,20 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
   let horaires: { lus: number; valeur: Promise<unknown> } | undefined;
   let club: { lus: number; valeur: Promise<CompteDuClub[]> } | undefined;
 
-  async function ecran(periode: Periode): Promise<EcranDesStatistiques> {
+  async function ecran(filtres: Filtres): Promise<EcranDesStatistiques> {
     const base = dependances.base();
-    const { depuis, jusqua } = bornesDe(periode, horloge());
-    const matchs = base.matchs(depuis, jusqua);
+    const sessions = await dependances.sessions();
+    const { depuis, jusqua } = bornesDe(filtres.periode, horloge());
+    const { matchs, jobs } = appliqueLesFiltres(base.matchs(depuis, jusqua), base.jobs(depuis, jusqua), filtres, sessions);
+    const tous = base.matchs();
+    const typeDeSession = filtres.type?.startsWith("session:") ? filtres.type.slice("session:".length) : undefined;
     return {
-      periode,
-      stats: calculeLesStatistiques(matchs, base.jobs(depuis, jusqua)),
+      filtres,
+      choix: choixDesFiltres(tous, base.jobs().length, sessions),
+      stats: calculeLesStatistiques(matchs, jobs),
       objectifs: objectifsParSerie(matchs, dependances.objectifsParArme),
-      sessions: bilanDesSessions(await dependances.sessions()),
-      matchsGardes: periode === "tout" ? matchs.length : base.matchs().length,
+      sessions: bilanDesSessions(typeDeSession === undefined ? sessions : sessions.filter((s) => s.type === typeDeSession)),
+      matchsGardes: tous.length,
     };
   }
 

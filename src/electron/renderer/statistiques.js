@@ -20,9 +20,19 @@ import { aLOuvertureDe, ongletCourant } from "./onglets.js";
 /** Parties au-dessous desquelles un taux n'est pas mis en avant. */
 const ECHANTILLON_MIN = 5;
 
-/** Une periode proposee (`jour`, `7`…) ou deux bornes choisies (ms). */
-/** @type {string | { du: number; au: number }} */
-let periode = "30";
+/** @typedef {import("../statistiquesHandler.ts").Filtres} Filtres */
+
+/** Ce que l'ecran filtre ; un critere absent : tout. */
+/** @type {Filtres} */
+let filtres = { periode: "30" };
+
+/** Les listes de criteres (hors periode), par nom de filtre. */
+const LISTES = /** @type {const} */ ([
+  ["type", elements.statsType],
+  ["mode", elements.statsMode],
+  ["stage", elements.statsStage],
+  ["arme", elements.statsArme],
+]);
 
 /** Vrai quand l'historique a change depuis le dernier calcul. */
 let perime = true;
@@ -258,11 +268,13 @@ function lienStatink(texte, url) {
 /** @param {Ecran} ecran */
 function carteBilan(ecran) {
   const { global, lobby, issues } = ecran.stats;
+  const retenus = resumeDesFiltres();
   const c = carte(
     "Bilan",
-    ecran.stats.du === undefined
+    (ecran.stats.du === undefined
       ? "Aucune partie sur la période."
-      : `Du ${dateDatee(ecran.stats.du)} au ${dateDatee(ecran.stats.au ?? ecran.stats.du)}.`,
+      : `Du ${dateDatee(ecran.stats.du)} au ${dateDatee(ecran.stats.au ?? ecran.stats.du)}.`) +
+      (retenus === "" ? "" : ` Filtré : ${retenus}.`),
     "stats__carte--large",
   );
   c.append(
@@ -736,7 +748,13 @@ function carteClub() {
  * @param {Ecran} ecran
  */
 function affiche(ecran) {
-  const { stats } = ecran;
+  const { stats, filtres: retenus } = ecran;
+  if (retenus.type === "salmon") {
+    elements.statsContenu.replaceChildren(carteSalmon(ecran));
+    return;
+  }
+  // Un critere de match ecarte les Salmon Run : leur carte serait vide.
+  const avecSalmon = retenus.type === undefined && retenus.mode === undefined && retenus.stage === undefined && retenus.arme === undefined;
   const cartes = [carteBilan(ecran)];
   const rotation = carte("Rotation en cours", undefined, "stats__carte--large");
   rotation.append(el("p", "stats__vide", "Lecture de la rotation…"));
@@ -767,7 +785,7 @@ function affiche(ecran) {
     carteObjectifs(ecran),
     carteClub(),
     carteSessions(ecran),
-    carteSalmon(ecran),
+    ...(avecSalmon ? [carteSalmon(ecran)] : []),
   );
   elements.statsContenu.replaceChildren(...cartes);
 
@@ -784,8 +802,9 @@ let calculEnCours = Promise.resolve();
 function charge() {
   perime = false;
   calculEnCours = calculEnCours
-    .then(() => api.statistiques(periode))
+    .then(() => api.statistiques(filtres))
     .then((ecran) => {
+      remplisLesListes(ecran.choix);
       affiche(ecran);
       afficheLEtat(ecran.matchsGardes);
     })
@@ -819,24 +838,130 @@ function afficheLEtat(matchs) {
     .catch(() => {});
 }
 
-elements.statsPeriodes.addEventListener("click", (evenement) => {
-  const bouton = /** @type {HTMLElement} */ (evenement.target).closest("button");
-  const choisie = bouton?.dataset["periode"];
-  if (choisie === undefined) return;
-  periode = choisie;
-  coche(bouton);
-  elements.statsDu.value = "";
-  elements.statsAu.value = "";
-  elements.statsDu.parentElement?.classList.remove("stats__dates--active");
+/**
+ * Remplit les listes d'apres ce que la base contient, en gardant le choix en
+ * cours (meme s'il n'a plus de partie : on ne le retire pas sous les yeux).
+ * @param {import("../statistiquesHandler.ts").ChoixDesFiltres} choix
+ */
+function remplisLesListes(choix) {
+  /** @param {HTMLSelectElement} liste @param {{ groupe?: string; valeurs: import("../statistiquesHandler.ts").Proposition[] }[]} groupes */
+  const remplis = (liste, groupes) => {
+    const garde = liste.value;
+    const tous = /** @type {HTMLOptionElement} */ (liste.options[0]);
+    liste.replaceChildren(tous);
+    for (const { groupe, valeurs } of groupes) {
+      const parent = groupe === undefined ? liste : el("optgroup");
+      if (parent instanceof HTMLOptGroupElement) {
+        parent.label = groupe ?? "";
+        liste.append(parent);
+      }
+      for (const v of valeurs) {
+        const option = el("option", "", `${v.nom} (${fr(v.parties)})`);
+        option.value = v.cle;
+        parent.append(option);
+      }
+    }
+    if (garde !== "" && ![...liste.options].some((o) => o.value === garde)) {
+      const option = el("option", "", `${garde} (aucune)`);
+      option.value = garde;
+      liste.append(option);
+    }
+    liste.value = garde;
+  };
+  remplis(elements.statsType, choix.types);
+  remplis(elements.statsMode, [{ valeurs: choix.modes }]);
+  remplis(elements.statsStage, [{ valeurs: choix.stages }]);
+  remplis(elements.statsArme, [{ valeurs: choix.armes }]);
+  marqueLesFiltres();
+}
+
+/** Les filtres retenus, en clair, sans la periode (le bilan la dit deja). */
+function resumeDesFiltres() {
+  return LISTES.filter(([, liste]) => liste.value !== "" && !liste.disabled)
+    .map(([, liste]) => liste.selectedOptions[0]?.textContent?.replace(/ \([^)]*\)$/, "") ?? "")
+    .join(" · ");
+}
+
+/** Souligne les filtres qui retiennent quelque chose, et grise ce qui ne s'applique pas. */
+function marqueLesFiltres() {
+  const salmon = elements.statsType.value === "salmon";
+  for (const [nom, liste] of LISTES) {
+    // Un Salmon Run n'a ni mode, ni stage de match, ni arme choisie.
+    if (nom !== "type") liste.disabled = salmon;
+    liste.parentElement?.classList.toggle("stats__filtre--actif", liste.value !== "" && !liste.disabled);
+  }
+  const actifs = LISTES.filter(([, liste]) => liste.value !== "" && !liste.disabled).length;
+  elements.boutonStatsEffacer.hidden = actifs === 0;
+  elements.statsFiltresCompte.hidden = actifs === 0;
+  elements.statsFiltresCompte.textContent = String(actifs);
+  const criteres = resumeDesFiltres();
+  elements.statsResume.textContent = [libelleDeLaPeriode(), ...(criteres === "" ? [] : [criteres])].join(" · ");
+}
+
+/** La periode en clair, pour le resume a cote du bouton. */
+function libelleDeLaPeriode() {
+  const { periode } = filtres;
+  if (typeof periode === "string") {
+    return [...elements.statsPeriode.options].find((o) => o.value === periode)?.textContent ?? periode;
+  }
+  const date = (/** @type {number} */ ms) =>
+    new Date(ms).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return `du ${date(periode.du)} au ${date(periode.au - 60_000)}`;
+}
+
+/** @param {boolean} ouvert */
+function ouvreLesFiltres(ouvert) {
+  elements.statsFiltres.hidden = !ouvert;
+  elements.boutonStatsFiltres.setAttribute("aria-expanded", String(ouvert));
+}
+
+elements.boutonStatsFiltres.addEventListener("click", () => ouvreLesFiltres(elements.statsFiltres.hidden));
+elements.statsFiltres.addEventListener("keydown", (evenement) => {
+  if (evenement.key !== "Escape") return;
+  ouvreLesFiltres(false);
+  elements.boutonStatsFiltres.focus();
+});
+
+/** Relit les listes de criteres dans `filtres`. */
+function lisLesListes() {
+  const salmon = elements.statsType.value === "salmon";
+  /** @type {Filtres} */
+  const lus = { periode: filtres.periode };
+  for (const [nom, liste] of LISTES) {
+    if (liste.value === "" || (salmon && nom !== "type")) continue;
+    // La valeur vient de nos propres options ; le processus principal la verifie.
+    /** @type {Record<string, string>} */ (/** @type {unknown} */ (lus))[nom] = liste.value;
+  }
+  filtres = lus;
+}
+
+for (const [, liste] of LISTES) {
+  liste.addEventListener("change", () => {
+    lisLesListes();
+    marqueLesFiltres();
+    charge();
+  });
+}
+
+elements.boutonStatsEffacer.addEventListener("click", () => {
+  for (const [, liste] of LISTES) liste.value = "";
+  lisLesListes();
+  marqueLesFiltres();
   charge();
 });
 
-/** @param {Element | null | undefined} bouton  le bouton de periode coche, aucun si dates choisies */
-function coche(bouton) {
-  for (const autre of elements.statsPeriodes.querySelectorAll("button")) {
-    autre.setAttribute("aria-checked", String(autre === bouton));
+elements.statsPeriode.addEventListener("change", () => {
+  const choisie = elements.statsPeriode.value;
+  elements.statsDates.hidden = choisie !== "dates";
+  if (choisie === "dates") {
+    elements.statsDu.focus();
+    surLesDates();
+    return;
   }
-}
+  filtres = { ...filtres, periode: /** @type {Filtres["periode"]} */ (choisie) };
+  marqueLesFiltres();
+  charge();
+});
 
 // Entre deux dates : il faut le debut ; sans fin, jusqu'a maintenant.
 function surLesDates() {
@@ -849,9 +974,8 @@ function surLesDates() {
     elements.statsEtat.textContent = "La fin doit venir après le début.";
     return;
   }
-  periode = { du, au };
-  coche(undefined);
-  elements.statsDu.parentElement?.classList.add("stats__dates--active");
+  filtres = { ...filtres, periode: { du, au } };
+  marqueLesFiltres();
   charge();
 }
 elements.statsDu.addEventListener("change", surLesDates);

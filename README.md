@@ -90,9 +90,14 @@ remplit de nouveau à la relecture suivante. La sauvegarde en garde une copie
 
 ### Statistiques
 
-L'onglet **Statistiques** calcule tout sur l'historique, sans réseau, pour une
-période (ce jour depuis minuit, 7, 30, 90 jours, tout, ou entre deux dates et heures ;
-sans heure de fin, jusqu'à maintenant) : bilan (taux de victoire, K/A/M, spéciaux,
+L'onglet **Statistiques** calcule tout sur l'historique, sans réseau. Le bouton
+**Filtres** déplie les critères, résumés à côté de lui : la période (ce jour
+depuis minuit, 7, 30, 90 jours, tout, ou entre deux dates et heures ; sans heure
+de fin, jusqu'à maintenant), le type de partie (un lobby — classique, anarchie,
+Match X, privé… —, un type de session enregistrée — intra, scrim… —, ses matchs
+retrouvés par `uuid`, ou les seuls Salmon Run), le mode, le stage et l'arme.
+Chaque liste ne propose que ce que la base contient, avec son nombre de parties.
+Un critère de match écarte les Salmon Run. On y trouve : bilan (taux de victoire, K/A/M, spéciaux,
 encrage face à la moyenne du lobby, rang moyen dans l'équipe, KO, parties
 serrées, durée), puis par mode, par stage, par arme et par lobby ; une grille
 mode × stage colorée du rose (ça coûte) au jaune (ça tient) ; la courbe série
@@ -667,7 +672,7 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/plancheHandler.ts` | Fabrique la planche : capture injectée, testable sans Chromium. Reprise jusqu'à 5 fois |
 | `src/electron/veilleHandler.ts` | Fait tourner la veille s3s : un processus, lancé et arrêté à la demande |
 | `src/electron/historiqueHandler.ts` | Historique des parties : la veille y entre, stat.ink y est relu (ou lu en entier), le détail y est pris |
-| `src/electron/statistiquesHandler.ts` | Statistiques d'une période, rotation et club, avec cache |
+| `src/electron/statistiquesHandler.ts` | Statistiques selon les filtres (période, type de partie, mode, stage, arme), rotation et club, avec cache |
 | `src/electron/automatismes.ts` | Fin de série, arrêt de la veille après inactivité, démarrage à heure fixe |
 | `src/electron/planchePhotographe.ts` | Capture Electron réelle : fenêtre hors écran, presse-papier |
 | `src/electron/renderer/` | La fenêtre : HTML, CSS, JavaScript simple, non transpilé mais vérifié |

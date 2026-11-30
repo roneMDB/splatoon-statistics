@@ -95,7 +95,7 @@ export const IPC = {
   historiqueExporteCsv: "historique:exporte-csv",
   /** La serie vient de finir (30 min sans partie) : la fenetre propose son compte rendu. */
   serieTerminee: "historique:serie-terminee",
-  /** Les statistiques d'une periode, calculees sur la base. */
+  /** Les statistiques d'une periode et de filtres, calculees sur la base. */
   statistiques: "statistiques:ecran",
   /** La rotation en cours et suivante, avec mon bilan sur chaque stage. */
   statistiquesRotation: "statistiques:rotation",
@@ -304,7 +304,9 @@ export type SplatoonApi = {
   historiqueExporteCsv: () => Promise<string | undefined>;
   /** Renvoie la fonction de desabonnement. */
   onSerieTerminee: (listener: () => void) => () => void;
-  statistiques: (periode: string) => Promise<import("./statistiquesHandler.ts").EcranDesStatistiques>;
+  statistiques: (
+    filtres: import("./statistiquesHandler.ts").Filtres,
+  ) => Promise<import("./statistiquesHandler.ts").EcranDesStatistiques>;
   statistiquesRotation: () => Promise<import("../rotation.ts").CreneauDeRotation[]>;
   statistiquesClub: (force?: boolean) => Promise<import("./statistiquesHandler.ts").CompteDuClub[]>;
   /** Rend le nombre de messages postes. */

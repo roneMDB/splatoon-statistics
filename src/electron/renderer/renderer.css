@@ -1805,22 +1805,82 @@ h3.apercu__titre {
   margin: 4px 0 12px;
 }
 
-.stats__periodes {
+/* Le bouton qui deplie les filtres, et ce qu'ils retiennent a cote. */
+.stats__bouton-filtres {
   display: inline-flex;
-  gap: 4px;
-}
-
-.stats__periodes button {
+  align-items: center;
+  gap: 6px;
   font-size: 12.5px;
   padding: 4px 12px 3px;
   background: var(--fond-champ);
+  color: var(--texte);
+  border: 2px solid var(--trait);
+}
+
+.stats__bouton-filtres[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+.stats__compte {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--texte-sombre);
+  font-size: 11px;
+  text-align: center;
+}
+
+.stats__compte[hidden] {
+  display: none;
+}
+
+.stats__resume {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--texte);
+}
+
+/* Les filtres : une liste par critere, son nom au-dessus, sur leur propre ligne. */
+.stats__filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  flex: 1 1 100%;
+  order: 10;
+  padding: 10px 12px;
+  border: 2px solid var(--trait);
+  border-radius: 10px;
+  background: var(--fond-panneau);
+}
+
+.stats__filtres[hidden] {
+  display: none;
+}
+
+.stats__filtre {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
   color: var(--texte-doux);
 }
 
-.stats__periodes button[aria-checked="true"] {
-  background: var(--accent);
-  color: var(--texte-sombre);
+.stats__filtre select {
+  font-size: 12.5px;
+  padding: 3px 6px;
+  max-width: 14em;
+}
+
+/* Un filtre qui retient quelque chose se voit. */
+.stats__filtre--actif select {
   border-color: var(--accent);
+}
+
+.stats__filtres > .bouton--discret {
+  font-size: 12.5px;
+  padding: 4px 12px 3px;
 }
 
 .stats__dates {
@@ -1836,8 +1896,8 @@ h3.apercu__titre {
   width: auto;
 }
 
-.stats__dates--active input {
-  border-color: var(--accent);
+.stats__dates[hidden] {
+  display: none;
 }
 
 .stats__barre > .bouton--discret {
