@@ -147,13 +147,21 @@ const kam = (m) => `${fr(m.kill)}/${fr(m.assist)}/${fr(m.death)}`;
  */
 function tableDeGroupes(groupes, max = 12) {
   return table(
-    ["", "", "V-D", "%", "K/A/M", "Spé"],
+    ["", "", "V-D", "%", "K/A/M", "Spé", "Spé/min"],
     groupes.slice(0, max).map((g) => {
       const pourcentage = el("span", g.parties < ECHANTILLON_MIN ? "stats__faible" : "", pct(g.victoires, g.victoires + g.defaites));
       if (g.parties < ECHANTILLON_MIN) pourcentage.title = `Moins de ${ECHANTILLON_MIN} parties : peu significatif`;
-      return [g.nom, barreVD(g), `${g.victoires}-${g.defaites}`, pourcentage, kam(g.moyennes), fr(g.moyennes.special)];
+      return [
+        g.nom,
+        barreVD(g),
+        `${g.victoires}-${g.defaites}`,
+        pourcentage,
+        kam(g.moyennes),
+        fr(g.moyennes.special),
+        g.specialParMinute === undefined ? "—" : fr(g.specialParMinute),
+      ];
     }),
-    { numeriques: [2, 3, 4, 5] },
+    { numeriques: [2, 3, 4, 5, 6] },
   );
 }
 
@@ -283,6 +291,15 @@ function carteBilan(ecran) {
       ["de victoires", pct(global.victoires, global.victoires + global.defaites)],
       ["K/A/M par partie", kam(global.moyennes), `lobby : ${kam(lobby.tous)}`],
       ["spéciaux par partie", fr(global.moyennes.special), `lobby : ${fr(lobby.tous.special)}`],
+      ...(global.specialParMinute === undefined
+        ? []
+        : /** @type {[string, string, string?][]} */ ([
+            [
+              "spéciaux par minute",
+              fr(global.specialParMinute),
+              lobby.specialParMinute === undefined ? undefined : `lobby : ${fr(lobby.specialParMinute.tous)}`,
+            ],
+          ])),
       ["points d'encrage", fr(global.moyennes.inked), `lobby : ${fr(lobby.tous.inked)}`],
       ...(lobby.rangDansLEquipe === undefined
         ? []
@@ -410,7 +427,7 @@ function carteSeries(ecran) {
     return c;
   }
   const titre = (/** @type {typeof series[number]} */ s) =>
-    `${dateCourte(s.debut)} ${heureCourte(s.debut)} · ${s.parties} parties · ${s.victoires} V / ${s.defaites} D · K/A/M ${kam(s.moyennes)} · ${fr(s.moyennes.special)} spé`;
+    `${dateCourte(s.debut)} ${heureCourte(s.debut)} · ${s.parties} parties · ${s.victoires} V / ${s.defaites} D · K/A/M ${kam(s.moyennes)} · ${fr(s.moyennes.special)} spé${s.specialParMinute === undefined ? "" : ` (${fr(s.specialParMinute)}/min)`}`;
   c.append(el("p", "stats__sous-titre", "% de victoires"));
   c.append(
     courbe(
@@ -579,7 +596,17 @@ function carteLobby(ecran) {
       ]).map(([cle, libelle]) => {
         const ecart = Math.round((moi[cle] - tous[cle]) * 10) / 10;
         return [libelle, fr(moi[cle]), fr(tous[cle]), `${ecart > 0 ? "+" : ""}${fr(ecart)}`];
-      }),
+      }).concat(
+        ecran.stats.lobby.specialParMinute === undefined
+          ? []
+          : [
+              (() => {
+                const { moi: m, tous: t } = /** @type {{ moi: number; tous: number }} */ (ecran.stats.lobby.specialParMinute);
+                const ecart = Math.round((m - t) * 100) / 100;
+                return ["Spéciaux / min", fr(m), fr(t), `${ecart > 0 ? "+" : ""}${fr(ecart)}`];
+              })(),
+            ],
+      ),
       { numeriques: [1, 2, 3] },
     ),
   );

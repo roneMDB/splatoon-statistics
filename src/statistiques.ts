@@ -31,6 +31,8 @@ export type Groupe = {
   defaites: number;
   /** Mes moyennes sur ces parties. */
   moyennes: Moyennes;
+  /** Mes speciaux par minute de jeu, sur les parties de duree connue. */
+  specialParMinute?: number;
 };
 
 export type SerieJouee = {
@@ -41,6 +43,7 @@ export type SerieJouee = {
   victoires: number;
   defaites: number;
   moyennes: Moyennes;
+  specialParMinute?: number;
 };
 
 export type ArmeAdverse = {
@@ -121,6 +124,8 @@ export type Statistiques = {
     tous: Moyennes;
     /** Mon rang moyen dans mon equipe (1 = meilleur). */
     rangDansLEquipe?: number;
+    /** Speciaux par minute, moi et les huit joueurs, sur les parties de duree connue. */
+    specialParMinute?: { moi: number; tous: number };
   };
   issues: {
     victoiresParKo: number;
@@ -158,13 +163,15 @@ type Accumulateur = {
   sommes: Moyennes;
   /** Parties dont mes chiffres sont connus. */
   comptees: number;
+  /** Mes speciaux et les secondes jouees, sur les parties de duree connue. */
+  minutage: { special: number; secondes: number };
 };
 
 const victoire = (match: StatinkBattle) => match.result === "win";
 const defaite = (match: StatinkBattle) => match.result === "lose" || (match.result as string) === "exempted_lose";
 
 function nouvelAccumulateur(cle: string, nom: string): Accumulateur {
-  return { cle, nom, parties: 0, victoires: 0, defaites: 0, sommes: { ...ZERO }, comptees: 0 };
+  return { cle, nom, parties: 0, victoires: 0, defaites: 0, sommes: { ...ZERO }, comptees: 0, minutage: { special: 0, secondes: 0 } };
 }
 
 function ajoute(accumulateur: Accumulateur, match: StatinkBattle): void {
@@ -175,7 +182,24 @@ function ajoute(accumulateur: Accumulateur, match: StatinkBattle): void {
   if (moi !== undefined) {
     accumulateur.comptees += 1;
     for (const cle of Object.keys(ZERO) as (keyof Moyennes)[]) accumulateur.sommes[cle] += moi[cle];
+    const secondes = dureeDe(match);
+    if (secondes !== undefined) {
+      accumulateur.minutage.special += moi.special;
+      accumulateur.minutage.secondes += secondes;
+    }
   }
+}
+
+/** Duree d'un match en secondes, si ses deux bornes sont connues. */
+function dureeDe(match: StatinkBattle): number | undefined {
+  const debut = match.start_at?.time;
+  const fin = match.end_at?.time;
+  return debut !== undefined && fin !== undefined && fin > debut ? fin - debut : undefined;
+}
+
+/** Un nombre par minute, au centieme. */
+function parMinute(nombre: number, secondes: number): number | undefined {
+  return secondes <= 0 ? undefined : Math.round((nombre / (secondes / 60)) * 100) / 100;
 }
 
 function moyennesDe(sommes: Moyennes, nombre: number): Moyennes {
@@ -192,7 +216,16 @@ function moyennesDe(sommes: Moyennes, nombre: number): Moyennes {
 
 function enGroupe(accumulateur: Accumulateur): Groupe {
   const { cle, nom, parties, victoires, defaites } = accumulateur;
-  return { cle, nom, parties, victoires, defaites, moyennes: moyennesDe(accumulateur.sommes, accumulateur.comptees) };
+  const specialParMinute = parMinute(accumulateur.minutage.special, accumulateur.minutage.secondes);
+  return {
+    cle,
+    nom,
+    parties,
+    victoires,
+    defaites,
+    moyennes: moyennesDe(accumulateur.sommes, accumulateur.comptees),
+    ...(specialParMinute !== undefined ? { specialParMinute } : {}),
+  };
 }
 
 /** Regroupe par une cle ; les groupes les plus joues d'abord. */
@@ -304,6 +337,7 @@ function enSerie(matchs: StatinkBattle[]): SerieJouee {
     victoires: groupe.victoires,
     defaites: groupe.defaites,
     moyennes: groupe.moyennes,
+    ...(groupe.specialParMinute !== undefined ? { specialParMinute: groupe.specialParMinute } : {}),
   };
 }
 
@@ -345,7 +379,9 @@ function placeDansLeLobby(matchs: readonly StatinkBattle[]): Statistiques["lobby
   let joueursComptes = 0;
   let sommeDesRangs = 0;
   let rangsConnus = 0;
+  const minute = { moi: { special: 0, secondes: 0 }, tous: { special: 0, secondes: 0 } };
   for (const match of matchs) {
+    const duree = dureeDe(match);
     for (const joueur of joueurs(match)) {
       if (joueur.disconnected || joueur.kill === null || joueur.death === null) continue;
       const chiffres: Moyennes = {
@@ -357,6 +393,14 @@ function placeDansLeLobby(matchs: readonly StatinkBattle[]): Statistiques["lobby
       };
       for (const cle of Object.keys(ZERO) as (keyof Moyennes)[]) tous[cle] += chiffres[cle];
       joueursComptes += 1;
+      if (duree !== undefined) {
+        minute.tous.special += chiffres.special;
+        minute.tous.secondes += duree;
+        if (joueur.me) {
+          minute.moi.special += chiffres.special;
+          minute.moi.secondes += duree;
+        }
+      }
       if (joueur.me) {
         for (const cle of Object.keys(ZERO) as (keyof Moyennes)[]) moi[cle] += chiffres[cle];
         mesParties += 1;
@@ -371,6 +415,14 @@ function placeDansLeLobby(matchs: readonly StatinkBattle[]): Statistiques["lobby
     moi: moyennesDe(moi, mesParties),
     tous: moyennesDe(tous, joueursComptes),
     ...(rangsConnus > 0 ? { rangDansLEquipe: Math.round((sommeDesRangs / rangsConnus) * 10) / 10 } : {}),
+    ...(minute.moi.secondes > 0 && minute.tous.secondes > 0
+      ? {
+          specialParMinute: {
+            moi: parMinute(minute.moi.special, minute.moi.secondes) as number,
+            tous: parMinute(minute.tous.special, minute.tous.secondes) as number,
+          },
+        }
+      : {}),
   };
 }
 

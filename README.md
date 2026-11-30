@@ -97,7 +97,7 @@ de fin, jusqu'à maintenant), le type de partie (un lobby — classique, anarchi
 Match X, privé… —, un type de session enregistrée — intra, scrim… —, ses matchs
 retrouvés par `uuid`, ou les seuls Salmon Run), le mode, le stage et l'arme.
 Chaque liste ne propose que ce que la base contient, avec son nombre de parties.
-Un critère de match écarte les Salmon Run. On y trouve : bilan (taux de victoire, K/A/M, spéciaux,
+Un critère de match écarte les Salmon Run. On y trouve : bilan (taux de victoire, K/A/M, spéciaux par partie et par minute,
 encrage face à la moyenne du lobby, rang moyen dans l'équipe, KO, parties
 serrées, durée), puis par mode, par stage, par arme et par lobby ; une grille
 mode × stage colorée du rose (ça coûte) au jaune (ça tient) ; la courbe série

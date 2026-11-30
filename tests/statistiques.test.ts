@@ -113,6 +113,9 @@ describe("calculeLesStatistiques", () => {
     // Moi 4 et 4, les adversaires 2, 2 et 2.
     expect(stats.lobby.tous.kill).toBe(2.8);
     expect(stats.lobby.rangDansLEquipe).toBe(2);
+    // 5 speciaux en 3 min a la racine ; dans les equipes, personne n'en a.
+    expect(stats.global.specialParMinute).toBe(1.67);
+    expect(stats.lobby.specialParMinute).toEqual({ moi: 0, tous: 0 });
     expect(stats.issues).toEqual({ victoiresParKo: 1, defaitesParKo: 0, dureeMoyenne: 180, serrees: { parties: 1, victoires: 0 } });
   });
 
