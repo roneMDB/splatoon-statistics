@@ -1918,19 +1918,50 @@ h3.apercu__titre {
   align-items: start;
 }
 
-/* Cartes etroites : en colonnes d'au moins 380 px, chacune sous la precedente. */
+/*
+ * Cartes etroites : deux par rangee au plus (une seule sous 2 x 380 px), et
+ * les deux d'une rangee a la meme hauteur.
+ */
 .stats__groupe {
-  columns: 380px;
-  column-gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(380px, calc(50% - 6px))), 1fr));
+  gap: 12px;
+  align-items: stretch;
 }
 
-.stats__groupe > .stats__carte {
-  break-inside: avoid;
-  margin-bottom: 12px;
+.stats__barres {
+  display: grid;
+  gap: 6px;
 }
 
-.stats__groupe > .stats__carte:last-child {
-  margin-bottom: 0;
+.stats__barres-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.stats__barres-nom {
+  color: var(--texte-doux);
+  overflow-wrap: anywhere;
+}
+
+.stats__barres-piste {
+  height: 10px;
+}
+
+.stats__barres-barre {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+.stats__barres-valeur {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .stats__section {
@@ -2336,12 +2367,6 @@ th.stats__nombre {
   border-radius: 50%;
   border: 1px solid var(--trait);
   flex: none;
-}
-
-.stats__medailles {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 12.5px;
 }
 
 .stats__lien {

@@ -734,12 +734,39 @@ function carteRecords(ecran) {
     ]);
   }
   if (lignes.length > 0) c.append(table(["", "", "", ""], lignes, { numeriques: [1] }));
-  if (records.medailles.length > 0) {
-    c.append(el("p", "stats__sous-titre", "Médailles les plus gagnées"));
-    const liste = el("ul", "stats__medailles");
-    for (const medaille of records.medailles) liste.append(el("li", "", `${medaille.nom} × ${medaille.nombre}`));
-    c.append(liste);
+  return c;
+}
+
+/**
+ * Barres horizontales d'une seule serie, la plus longue d'abord : le nom, la
+ * barre, la valeur ecrite.
+ * @param {{ nom: string; valeur: number; titre?: string }[]} items
+ */
+function barresHorizontales(items) {
+  const bloc = el("div", "stats__barres");
+  const max = Math.max(1, ...items.map((i) => i.valeur));
+  for (const item of items) {
+    const ligne = el("div", "stats__barres-ligne");
+    if (item.titre) ligne.title = item.titre;
+    const piste = el("span", "stats__barres-piste");
+    const barre = el("span", "stats__barres-barre");
+    barre.style.width = `${((item.valeur / max) * 100).toFixed(1)}%`;
+    piste.append(barre);
+    ligne.append(el("span", "stats__barres-nom", item.nom), piste, el("span", "stats__barres-valeur", fr(item.valeur)));
+    bloc.append(ligne);
   }
+  return bloc;
+}
+
+/** @param {Ecran} ecran */
+function carteMedailles(ecran) {
+  const { medailles } = ecran.stats.records;
+  const c = carte("Médailles", "Les médailles que tu gagnes le plus souvent sur la période.");
+  if (medailles.length === 0) {
+    c.append(el("p", "stats__vide", "Aucune médaille sur la période."));
+    return c;
+  }
+  c.append(barresHorizontales(medailles.map((m) => ({ nom: m.nom, valeur: m.nombre, titre: `${m.nom} : ${m.nombre} fois` }))));
   return c;
 }
 
@@ -971,7 +998,7 @@ function carteSalmon(ecran) {
 
 /** La carte du club : lue a la demande, la lecture coute un appel par compte. */
 function carteClub() {
-  const c = carte("Club", "Les comptes stat.ink du club (réglages), sur leurs 100 derniers matchs.");
+  const c = carte("Club", "Les comptes stat.ink du club (réglages), sur leurs 100 derniers matchs.", "stats__carte--large");
   const corps = el("div");
   const bouton = el("button", "bouton--discret", clubLu === undefined ? "Comparer les comptes du club" : "Relire");
   bouton.type = "button";
@@ -1023,8 +1050,9 @@ function carteClub() {
 
 /**
  * Une section : son etiquette, puis ses cartes. Les cartes larges prennent
- * toute la ligne ; les etroites qui se suivent vont dans un groupe en colonnes,
- * ou chacune se range sous la precedente, sans trou quand les hauteurs different.
+ * toute la ligne ; les etroites qui se suivent vont dans un groupe, deux par
+ * rangee au plus et de meme hauteur. Chaque section en aligne un nombre pair :
+ * aucune case ne reste vide.
  * @param {string} titre
  * @param {HTMLElement[]} cartes
  * @returns {HTMLElement[]}
@@ -1068,8 +1096,14 @@ function affiche(ecran) {
 
   const parMode = carte("Par mode");
   parMode.append(tableDeGroupes(stats.parMode));
-  const parStage = carte("Par stage");
-  parStage.append(tableDeGroupes(stats.parStage, 25));
+  // La plus longue liste : sur toute la largeur, coupee en deux tables cote a cote.
+  const parStage = carte("Par stage", undefined, "stats__carte--large");
+  const stages = stats.parStage.slice(0, 26);
+  const moitie = Math.ceil(stages.length / 2);
+  const deuxTables = el("div", "stats__colonnes");
+  deuxTables.append(tableDeGroupes(stages.slice(0, moitie), moitie));
+  if (stages.length > moitie) deuxTables.append(tableDeGroupes(stages.slice(moitie), moitie));
+  parStage.append(deuxTables);
   const parArme = carte("Par arme");
   parArme.append(tableDeGroupes(stats.parArme));
   const parLobby = carte("Par lobby");
@@ -1078,8 +1112,8 @@ function affiche(ecran) {
   elements.statsContenu.replaceChildren(
     ...section("Vue d'ensemble", cartes),
     ...section("Progression", [carteJours(ecran), carteSeries(ecran), carteRang(ecran), carteObjectifs(ecran)]),
-    ...section("Où tu gagnes", [parMode, parLobby, parArme, parStage, carteAdversaires(ecran), carteGrille(ecran)]),
-    ...section("Ton jeu", [carteLobby(ecran), carteFatigue(ecran), carteRecords(ecran)]),
+    ...section("Où tu gagnes", [parMode, parLobby, parArme, carteAdversaires(ecran), parStage, carteGrille(ecran)]),
+    ...section("Ton jeu", [carteLobby(ecran), carteMedailles(ecran), carteFatigue(ecran), carteRecords(ecran)]),
     ...section("Ton entourage", [carteCoequipiers(ecran), carteSessions(ecran), carteClub()]),
     ...(avecSalmon ? section("Salmon Run", [carteSalmon(ecran)]) : []),
   );
