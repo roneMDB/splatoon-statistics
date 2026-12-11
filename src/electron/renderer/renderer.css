@@ -1913,13 +1913,27 @@ h3.apercu__titre {
 
 .stats__contenu {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
 
+/* Cartes etroites : en colonnes d'au moins 380 px, chacune sous la precedente. */
+.stats__groupe {
+  columns: 380px;
+  column-gap: 12px;
+}
+
+.stats__groupe > .stats__carte {
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+
+.stats__groupe > .stats__carte:last-child {
+  margin-bottom: 0;
+}
+
 .stats__section {
-  grid-column: 1 / -1;
   justify-self: start;
   margin: 10px 0 0;
 }
@@ -2020,10 +2034,14 @@ h3.apercu__titre {
 }
 
 .stats__table td:first-child {
-  max-width: 14em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Un nom long passe a la ligne plutot que de pousser la table hors de sa carte. */
+  overflow-wrap: anywhere;
+}
+
+/* Une grille trop large pour sa carte defile, au lieu de deborder. */
+.stats__defile {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .stats__nombre {
@@ -2045,7 +2063,7 @@ th.stats__nombre {
 .stats__barre-vd {
   display: flex;
   gap: 2px;
-  width: 80px;
+  width: 64px;
   height: 8px;
 }
 
@@ -2097,9 +2115,13 @@ th.stats__nombre {
   opacity: 0.55;
 }
 
+.stats__graphique {
+  width: 100%;
+  min-width: 0;
+}
+
 .stats__courbe {
   width: 100%;
-  max-width: 720px;
   height: auto;
   display: block;
 }

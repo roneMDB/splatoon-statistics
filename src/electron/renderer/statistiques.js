@@ -134,7 +134,10 @@ function table(entetes, lignes, options = {}) {
     });
     /** @type {HTMLElement} */ (t.tBodies[0]).append(tr);
   }
-  return t;
+  // Trop etroite pour sa carte, la table defile plutot que de deborder.
+  const defile = el("div", "stats__defile");
+  defile.append(t);
+  return defile;
 }
 
 /** @param {Moyennes} m */
@@ -190,8 +193,33 @@ const SVG = "http://www.w3.org/2000/svg";
  * @param {{ min: number; max: number; reference?: number; graduations?: number[]; format: (v: number) => string }} axe
  */
 function courbe(points, axe) {
-  const largeur = 560;
-  const hauteur = 140;
+  return fluide((largeur) => dessineLaCourbe(points, axe, largeur));
+}
+
+/**
+ * Un graphique a la largeur de son conteneur : redessine quand elle change,
+ * pour que textes et points gardent leur taille au lieu d'etre etires.
+ * @param {(largeur: number) => SVGElement} dessine
+ */
+function fluide(dessine) {
+  const boite = el("div", "stats__graphique");
+  let derniere = 0;
+  new ResizeObserver(([entree]) => {
+    const largeur = Math.round(entree?.contentRect.width ?? 0);
+    if (largeur <= 0 || largeur === derniere) return;
+    derniere = largeur;
+    boite.replaceChildren(dessine(largeur));
+  }).observe(boite);
+  return boite;
+}
+
+/**
+ * @param {{ valeur: number; titre: string; faible?: boolean }[]} points
+ * @param {{ min: number; max: number; reference?: number; graduations?: number[]; format: (v: number) => string }} axe
+ * @param {number} largeur en pixels
+ */
+function dessineLaCourbe(points, axe, largeur) {
+  const hauteur = 170;
   const marge = { gauche: 34, droite: 10, haut: 10, bas: 18 };
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", `0 0 ${largeur} ${hauteur}`);
@@ -278,8 +306,12 @@ function hautArrondi(x, y, largeur, hauteur) {
  * @param {Groupe[]} jours
  */
 function colonnesVD(jours) {
-  const largeur = 560;
-  const hauteur = 150;
+  return fluide((largeur) => dessineLesColonnes(jours, largeur));
+}
+
+/** @param {Groupe[]} jours @param {number} largeur en pixels */
+function dessineLesColonnes(jours, largeur) {
+  const hauteur = 190;
   const marge = { gauche: 34, droite: 10, haut: 10, bas: 20 };
   const svg = svgEl("svg", { viewBox: `0 0 ${largeur} ${hauteur}`, class: "stats__courbe", role: "img" });
   const max = Math.max(1, ...jours.map((g) => g.parties));
@@ -299,7 +331,7 @@ function colonnesVD(jours) {
   const place = (largeur - marge.gauche - marge.droite) / jours.length;
   const epaisseur = Math.max(3, Math.min(24, place * 0.7));
   // Pas plus d'une dizaine de dates sous l'axe.
-  const tousLes = Math.ceil(jours.length / 10);
+  const tousLes = Math.ceil(jours.length / Math.max(4, Math.floor(largeur / 60)));
   jours.forEach((g, i) => {
     const x = marge.gauche + i * place + (place - epaisseur) / 2;
     const groupe = svgEl("g", { class: "stats__colonne" });
@@ -554,7 +586,9 @@ function carteGrille(ecran) {
     }
     t.append(tr);
   }
-  c.append(t);
+  const defile = el("div", "stats__defile");
+  defile.append(t);
+  c.append(defile);
   return c;
 }
 
@@ -988,10 +1022,32 @@ function carteClub() {
 }
 
 /**
- * Une etiquette de section, sur toute la largeur de la grille.
+ * Une section : son etiquette, puis ses cartes. Les cartes larges prennent
+ * toute la ligne ; les etroites qui se suivent vont dans un groupe en colonnes,
+ * ou chacune se range sous la precedente, sans trou quand les hauteurs different.
  * @param {string} titre
+ * @param {HTMLElement[]} cartes
+ * @returns {HTMLElement[]}
  */
-const section = (titre) => el("h2", "stats__section", titre);
+function section(titre, cartes) {
+  /** @type {HTMLElement[]} */
+  const morceaux = [el("h2", "stats__section", titre)];
+  /** @type {HTMLElement | undefined} */
+  let groupe;
+  for (const c of cartes) {
+    if (c.classList.contains("stats__carte--large")) {
+      morceaux.push(c);
+      groupe = undefined;
+      continue;
+    }
+    if (groupe === undefined) {
+      groupe = el("div", "stats__groupe");
+      morceaux.push(groupe);
+    }
+    groupe.append(c);
+  }
+  return morceaux;
+}
 
 /**
  * Compose l'ecran.
@@ -1020,29 +1076,12 @@ function affiche(ecran) {
   parLobby.append(tableDeGroupes(stats.parLobby));
 
   elements.statsContenu.replaceChildren(
-    section("Vue d'ensemble"),
-    ...cartes,
-    section("Progression"),
-    carteJours(ecran),
-    carteSeries(ecran),
-    carteRang(ecran),
-    carteObjectifs(ecran),
-    section("Où tu gagnes"),
-    parMode,
-    parLobby,
-    parStage,
-    parArme,
-    carteGrille(ecran),
-    carteAdversaires(ecran),
-    section("Ton jeu"),
-    carteLobby(ecran),
-    carteFatigue(ecran),
-    carteRecords(ecran),
-    section("Ton entourage"),
-    carteCoequipiers(ecran),
-    carteSessions(ecran),
-    carteClub(),
-    ...(avecSalmon ? [section("Salmon Run"), carteSalmon(ecran)] : []),
+    ...section("Vue d'ensemble", cartes),
+    ...section("Progression", [carteJours(ecran), carteSeries(ecran), carteRang(ecran), carteObjectifs(ecran)]),
+    ...section("Où tu gagnes", [parMode, parLobby, parArme, parStage, carteAdversaires(ecran), carteGrille(ecran)]),
+    ...section("Ton jeu", [carteLobby(ecran), carteFatigue(ecran), carteRecords(ecran)]),
+    ...section("Ton entourage", [carteCoequipiers(ecran), carteSessions(ecran), carteClub()]),
+    ...(avecSalmon ? section("Salmon Run", [carteSalmon(ecran)]) : []),
   );
 
   void api
