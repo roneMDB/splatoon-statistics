@@ -92,6 +92,17 @@ describe("calculeLesStatistiques", () => {
     expect(stats.records.plusLongueSerieDeVictoires).toBe(5);
   });
 
+  test("le bilan jour par jour suit le jour local, du plus ancien au plus recent", () => {
+    // 1 440 minutes plus tard : le lendemain ; le jour est lu par la fonction injectee.
+    const matchs = [match(1440, { result: "lose" }), match(0), match(10, { result: "lose" }), match(1450)];
+    const jour = (secondes: number) => (secondes < 1_795_800_000 + 1440 * 60 ? "2026-11-28" : "2026-11-29");
+    const stats = calculeLesStatistiques(matchs, [], () => 21, jour);
+    expect(stats.parJour.map((g) => [g.cle, g.parties, g.victoires, g.defaites])).toEqual([
+      ["2026-11-28", 2, 1, 1],
+      ["2026-11-29", 2, 1, 1],
+    ]);
+  });
+
   test("armes adverses, place dans le lobby, KO, parties serrees", () => {
     const stats = calculeLesStatistiques(
       [

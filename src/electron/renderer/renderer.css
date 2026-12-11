@@ -2128,8 +2128,106 @@ th.stats__nombre {
   fill: transparent;
 }
 
+.stats__courbe-point--faible {
+  fill: var(--fond-panneau);
+  stroke: var(--accent);
+}
+
 .stats__courbe g:hover .stats__courbe-point {
   r: 6;
+}
+
+.stats__courbe .stats__graduation-x {
+  text-anchor: middle;
+}
+
+.stats__colonne-v {
+  fill: var(--victoire);
+}
+
+.stats__colonne-d {
+  fill: var(--defaite);
+}
+
+.stats__colonne:hover .stats__courbe-cible {
+  fill: color-mix(in oklab, var(--texte) 6%, transparent);
+}
+
+.stats__legende {
+  display: flex;
+  gap: 14px;
+  margin: 0 0 4px;
+  color: var(--texte-doux);
+  font-size: 12px;
+}
+
+.stats__legende-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stats__legende-pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.stats__legende-v {
+  background: var(--victoire);
+}
+
+.stats__legende-d {
+  background: var(--defaite);
+}
+
+.stats__ecarts {
+  display: grid;
+  gap: 6px;
+}
+
+.stats__ecart {
+  display: grid;
+  grid-template-columns: 96px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.stats__ecart-libelle {
+  color: var(--texte-doux);
+}
+
+.stats__ecart-piste {
+  position: relative;
+  height: 10px;
+  /* Le centre : la moyenne du lobby. */
+  background: linear-gradient(var(--texte-doux), var(--texte-doux)) center / 1px 100% no-repeat;
+}
+
+.stats__ecart-barre {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  min-width: 2px;
+  background: var(--trait);
+}
+
+.stats__ecart-barre--mieux {
+  margin-left: 2px;
+  background: var(--victoire);
+  border-radius: 0 4px 4px 0;
+}
+
+.stats__ecart-barre--moins {
+  margin-right: 2px;
+  background: var(--defaite);
+  border-radius: 4px 0 0 4px;
+}
+
+.stats__ecart-valeur {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .stats__heures {

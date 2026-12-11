@@ -185,8 +185,9 @@ const SVG = "http://www.w3.org/2000/svg";
 /**
  * Courbe simple d'une serie de valeurs, avec ses points et leur valeur au
  * survol. Une seule echelle ; `bornes` fixe l'axe (0-100 pour un pourcentage).
- * @param {{ valeur: number; titre: string }[]} points
- * @param {{ min: number; max: number; reference?: number; format: (v: number) => string }} axe
+ * Un point `faible` (petit echantillon) est dessine en creux.
+ * @param {{ valeur: number; titre: string; faible?: boolean }[]} points
+ * @param {{ min: number; max: number; reference?: number; graduations?: number[]; format: (v: number) => string }} axe
  */
 function courbe(points, axe) {
   const largeur = 560;
@@ -201,7 +202,8 @@ function courbe(points, axe) {
   const y = (/** @type {number} */ v) =>
     marge.haut + (1 - (v - axe.min) / (axe.max - axe.min || 1)) * (hauteur - marge.haut - marge.bas);
 
-  for (const graduation of [axe.min, (axe.min + axe.max) / 2, axe.max]) {
+  const graduations = axe.graduations ?? [axe.min, (axe.min + axe.max) / 2, axe.max];
+  for (const graduation of graduations) {
     const ligne = document.createElementNS(SVG, "line");
     ligne.setAttribute("x1", String(marge.gauche));
     ligne.setAttribute("x2", String(largeur - marge.droite));
@@ -215,7 +217,7 @@ function courbe(points, axe) {
     texte.textContent = axe.format(graduation);
     svg.append(ligne, texte);
   }
-  if (axe.reference !== undefined && ![axe.min, axe.max, (axe.min + axe.max) / 2].includes(axe.reference)) {
+  if (axe.reference !== undefined && !graduations.includes(axe.reference)) {
     const ligne = document.createElementNS(SVG, "line");
     ligne.setAttribute("x1", String(marge.gauche));
     ligne.setAttribute("x2", String(largeur - marge.droite));
@@ -241,13 +243,155 @@ function courbe(points, axe) {
     point.setAttribute("cx", String(x(i)));
     point.setAttribute("cy", String(y(p.valeur)));
     point.setAttribute("r", "4");
-    point.setAttribute("class", "stats__courbe-point");
+    point.setAttribute("class", `stats__courbe-point${p.faible ? " stats__courbe-point--faible" : ""}`);
     const titre = document.createElementNS(SVG, "title");
     titre.textContent = p.titre;
     groupe.append(cible, point, titre);
     svg.append(groupe);
   });
   return svg;
+}
+
+/**
+ * Un element SVG et ses attributs.
+ * @param {string} balise
+ * @param {Record<string, string | number>} attributs
+ */
+function svgEl(balise, attributs) {
+  const element = document.createElementNS(SVG, balise);
+  for (const [nom, valeur] of Object.entries(attributs)) element.setAttribute(nom, String(valeur));
+  return element;
+}
+
+/**
+ * Une barre dont seul le haut est arrondi : la base reste posee sur l'axe.
+ * @param {number} x @param {number} y @param {number} largeur @param {number} hauteur
+ */
+function hautArrondi(x, y, largeur, hauteur) {
+  const r = Math.min(4, largeur / 2, hauteur);
+  return `M${x},${y + hauteur}V${y + r}Q${x},${y} ${x + r},${y}H${x + largeur - r}Q${x + largeur},${y} ${x + largeur},${y + r}V${y + hauteur}Z`;
+}
+
+/**
+ * Colonnes victoires/defaites empilees, une par jour : victoires sur l'axe,
+ * defaites au-dessus, 2 px de fond entre les deux. Le detail au survol.
+ * @param {Groupe[]} jours
+ */
+function colonnesVD(jours) {
+  const largeur = 560;
+  const hauteur = 150;
+  const marge = { gauche: 34, droite: 10, haut: 10, bas: 20 };
+  const svg = svgEl("svg", { viewBox: `0 0 ${largeur} ${hauteur}`, class: "stats__courbe", role: "img" });
+  const max = Math.max(1, ...jours.map((g) => g.parties));
+  // Une graduation ronde : 5, 10, 20...
+  const pas = [1, 2, 5, 10, 20, 25, 50, 100].find((p) => max / p <= 4) ?? Math.ceil(max / 4);
+  const haut = Math.ceil(max / pas) * pas;
+  const utile = hauteur - marge.haut - marge.bas;
+  const y = (/** @type {number} */ v) => marge.haut + (1 - v / haut) * utile;
+  for (let graduation = 0; graduation <= haut; graduation += pas) {
+    svg.append(
+      svgEl("line", { x1: marge.gauche, x2: largeur - marge.droite, y1: y(graduation), y2: y(graduation), class: "stats__courbe-grille" }),
+    );
+    const texte = svgEl("text", { x: marge.gauche - 6, y: y(graduation) + 4, class: "stats__courbe-graduation" });
+    texte.textContent = String(graduation);
+    svg.append(texte);
+  }
+  const place = (largeur - marge.gauche - marge.droite) / jours.length;
+  const epaisseur = Math.max(3, Math.min(24, place * 0.7));
+  // Pas plus d'une dizaine de dates sous l'axe.
+  const tousLes = Math.ceil(jours.length / 10);
+  jours.forEach((g, i) => {
+    const x = marge.gauche + i * place + (place - epaisseur) / 2;
+    const groupe = svgEl("g", { class: "stats__colonne" });
+    groupe.append(svgEl("rect", { x: marge.gauche + i * place, y: marge.haut, width: place, height: utile, class: "stats__courbe-cible" }));
+    const hV = (g.victoires / haut) * utile;
+    const hD = (g.defaites / haut) * utile;
+    const ecart = hV > 0 && hD > 0 ? 2 : 0;
+    if (hV > 0) {
+      const yV = y(0) - hV;
+      groupe.append(
+        hD > 0
+          ? svgEl("rect", { x, y: yV, width: epaisseur, height: hV, class: "stats__colonne-v" })
+          : svgEl("path", { d: hautArrondi(x, yV, epaisseur, hV), class: "stats__colonne-v" }),
+      );
+    }
+    if (hD > 0) {
+      const yD = y(0) - hV - ecart - hD;
+      groupe.append(svgEl("path", { d: hautArrondi(x, yD, epaisseur, hD), class: "stats__colonne-d" }));
+    }
+    const titre = svgEl("title", {});
+    titre.textContent = `${jourEnClair(g.cle)} : ${g.parties} parties · ${g.victoires} V / ${g.defaites} D (${pct(g.victoires, g.victoires + g.defaites)}) · K/A/M ${kam(g.moyennes)}`;
+    groupe.append(titre);
+    if (i % tousLes === 0) {
+      const date = svgEl("text", { x: x + epaisseur / 2, y: hauteur - 6, class: "stats__courbe-graduation stats__graduation-x" });
+      date.textContent = jourCourt(g.cle);
+      groupe.append(date);
+    }
+    svg.append(groupe);
+  });
+  return svg;
+}
+
+/** `AAAA-MM-JJ` lu comme un jour local. @param {string} cle */
+const jourLocal = (cle) => {
+  const [annee, mois, jour] = cle.split("-").map(Number);
+  return new Date(annee ?? 1970, (mois ?? 1) - 1, jour ?? 1);
+};
+/** @param {string} cle */
+const jourCourt = (cle) => jourLocal(cle).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+/** @param {string} cle */
+const jourEnClair = (cle) => jourLocal(cle).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+
+/** Les rangs anarchie du plus bas au plus haut, avant S+0. */
+const RANGS = ["C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S"];
+
+/**
+ * Un rang (« A+ », « S+12 ») sur une echelle continue : C- vaut 0, S vaut 9,
+ * S+n vaut 10 + n. Inconnu : undefined.
+ * @param {string} rang
+ */
+function echelonDuRang(rang) {
+  const splus = /^S\+(\d*)$/.exec(rang);
+  if (splus) return 10 + Number(splus[1]);
+  const indice = RANGS.indexOf(rang);
+  return indice < 0 ? undefined : indice;
+}
+
+/** @param {number} echelon */
+const rangDeLEchelon = (echelon) => (echelon >= 10 ? `S+${echelon - 10}` : (RANGS[echelon] ?? ""));
+
+/**
+ * Ecarts a la moyenne du lobby, en barres qui partent du centre : a droite
+ * quand c'est mieux que le lobby, a gauche quand c'est moins bien (les morts
+ * comptent a l'envers). Couleur et sens disent la meme chose, le texte aussi.
+ * @param {{ libelle: string; moi: number; tous: number; moinsCestMieux?: boolean }[]} lignes
+ */
+function ecartsAuLobby(lignes) {
+  const bloc = el("div", "stats__ecarts");
+  const relatifs = lignes.map((l) => (l.tous === 0 ? 0 : (l.moi - l.tous) / l.tous));
+  const borne = Math.max(0.1, ...relatifs.map(Math.abs));
+  lignes.forEach((l, i) => {
+    const relatif = /** @type {number} */ (relatifs[i]);
+    const mieux = l.moinsCestMieux ? relatif < 0 : relatif > 0;
+    const pourcent = Math.round(relatif * 100);
+    const ligne = el("div", "stats__ecart");
+    ligne.title = `${l.libelle} : toi ${fr(l.moi)}, lobby ${fr(l.tous)}`;
+    const piste = el("span", "stats__ecart-piste");
+    const barre = el("span", `stats__ecart-barre ${pourcent === 0 ? "" : mieux ? "stats__ecart-barre--mieux" : "stats__ecart-barre--moins"}`);
+    const part = Math.abs(relatif) / borne / 2;
+    // Mieux a droite, moins bien a gauche, quel que soit le signe brut.
+    barre.style.width = `${(part * 100).toFixed(1)}%`;
+    if (mieux) barre.style.left = "50%";
+    else barre.style.right = "50%";
+    piste.append(barre);
+    ligne.append(
+      el("span", "stats__ecart-libelle", l.libelle),
+      piste,
+      el("span", "stats__ecart-valeur", `${pourcent > 0 ? "+" : ""}${pourcent} %`),
+    );
+    bloc.append(ligne);
+  });
+  return bloc;
 }
 
 /** @param {string} iso */
@@ -447,6 +591,45 @@ function carteSeries(ecran) {
 }
 
 /** @param {Ecran} ecran */
+function carteJours(ecran) {
+  const jours = ecran.stats.parJour.slice(-60);
+  const c = carte(
+    "Jour après jour",
+    "Les jours joués, jusqu'aux 60 derniers. Un point creux : moins de 5 parties ce jour-là. Survole une colonne ou un point pour son détail.",
+    "stats__carte--large",
+  );
+  if (jours.length === 0) {
+    c.append(el("p", "stats__vide", "Aucune partie sur la période."));
+    return c;
+  }
+  const legende = el("p", "stats__legende");
+  for (const [classe, texte] of /** @type {const} */ ([
+    ["stats__legende-v", "victoires"],
+    ["stats__legende-d", "défaites"],
+  ])) {
+    const item = el("span", "stats__legende-item");
+    item.append(el("span", `stats__legende-pastille ${classe}`), texte);
+    legende.append(item);
+  }
+  c.append(el("p", "stats__sous-titre", "Parties"), legende, colonnesVD(jours));
+  const joues = jours.filter((g) => g.victoires + g.defaites > 0);
+  if (joues.length >= 2) {
+    c.append(el("p", "stats__sous-titre", "% de victoires"));
+    c.append(
+      courbe(
+        joues.map((g) => ({
+          valeur: (g.victoires / (g.victoires + g.defaites)) * 100,
+          titre: `${jourEnClair(g.cle)} : ${pct(g.victoires, g.victoires + g.defaites)} (${g.victoires} V / ${g.defaites} D)${g.parties < ECHANTILLON_MIN ? " — peu significatif" : ""}`,
+          faible: g.parties < ECHANTILLON_MIN,
+        })),
+        { min: 0, max: 100, reference: 50, format: (v) => `${Math.round(v)}` },
+      ),
+    );
+  }
+  return c;
+}
+
+/** @param {Ecran} ecran */
 function carteFatigue(ecran) {
   const { parRang, parHeure } = ecran.stats.fatigue;
   const c = carte("Fatigue", "Ton taux de victoire selon la place de la partie dans la série, et selon l'heure.");
@@ -548,7 +731,28 @@ function carteRang(ecran) {
           ])),
     ]),
   );
+  const rangs = points
+    .map((p) => ({ p, echelon: p.rang === undefined ? undefined : echelonDuRang(p.rang) }))
+    .filter((r) => r.echelon !== undefined)
+    .slice(-60);
+  if (rangs.length >= 2) {
+    const echelons = rangs.map((r) => /** @type {number} */ (r.echelon));
+    const min = Math.max(0, Math.min(...echelons) - 1);
+    const max = Math.max(...echelons) + 1;
+    // Quatre ou cinq graduations entieres, lues comme des rangs.
+    const pas = Math.max(1, Math.ceil((max - min) / 4));
+    const graduations = [];
+    for (let v = min; v <= max; v += pas) graduations.push(v);
+    c.append(el("p", "stats__sous-titre", "Rang anarchie"));
+    c.append(
+      courbe(
+        rangs.map((r) => ({ valeur: /** @type {number} */ (r.echelon), titre: `${dateCourte(r.p.date)} ${heureCourte(r.p.date)} : ${r.p.rang}` })),
+        { min, max, graduations, format: rangDeLEchelon },
+      ),
+    );
+  }
   if (x.length >= 2) {
+    c.append(el("p", "stats__sous-titre", "Puissance X"));
     const valeurs = x.map((p) => /** @type {number} */ (p.xPower));
     const min = Math.floor(Math.min(...valeurs) / 50) * 50;
     const max = Math.ceil(Math.max(...valeurs) / 50) * 50;
@@ -609,6 +813,19 @@ function carteLobby(ecran) {
       ),
       { numeriques: [1, 2, 3] },
     ),
+  );
+  c.append(el("p", "stats__sous-titre", "Écart au lobby (à droite : mieux que lui)"));
+  c.append(
+    ecartsAuLobby([
+      { libelle: "Kills", moi: moi.kill, tous: tous.kill },
+      { libelle: "Assistances", moi: moi.assist, tous: tous.assist },
+      { libelle: "Morts", moi: moi.death, tous: tous.death, moinsCestMieux: true },
+      { libelle: "Spéciaux", moi: moi.special, tous: tous.special },
+      { libelle: "Encrage", moi: moi.inked, tous: tous.inked },
+      ...(ecran.stats.lobby.specialParMinute === undefined
+        ? []
+        : [{ libelle: "Spé / min", moi: ecran.stats.lobby.specialParMinute.moi, tous: ecran.stats.lobby.specialParMinute.tous }]),
+    ]),
   );
   return c;
 }
@@ -800,6 +1017,7 @@ function affiche(ecran) {
     parMode,
     parStage,
     carteGrille(ecran),
+    carteJours(ecran),
     carteSeries(ecran),
     parArme,
     parLobby,

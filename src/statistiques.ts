@@ -116,6 +116,8 @@ export type Statistiques = {
     /** Selon l'heure locale de debut, de 0 a 23, heures jouees seulement. */
     parHeure: Groupe[];
   };
+  /** Jour local (`AAAA-MM-JJ`) par jour joue, du plus ancien au plus recent. */
+  parJour: Groupe[];
   /** Les plus souvent rencontrees d'abord. */
   armesAdverses: ArmeAdverse[];
   lobby: {
@@ -612,13 +614,17 @@ function salmon(jobs: readonly StatinkSalmon[]): StatistiquesSalmon {
 
 /**
  * Les statistiques de `matchs` et `jobs`, deja bornes a la periode voulue.
- * `heureLocale` rend l'heure d'un instant (secondes) : celle du systeme par
- * defaut, injectable pour les tests.
+ * `heureLocale` rend l'heure d'un instant (secondes) et `jourLocal` son jour
+ * (`AAAA-MM-JJ`) : ceux du systeme par defaut, injectables pour les tests.
  */
 export function calculeLesStatistiques(
   matchsLus: readonly StatinkBattle[],
   jobs: readonly StatinkSalmon[],
   heureLocale: (secondes: number) => number = (secondes) => new Date(secondes * 1000).getHours(),
+  jourLocal: (secondes: number) => string = (secondes) => {
+    const date = new Date(secondes * 1000);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  },
 ): Statistiques {
   const matchs = [...matchsLus].sort((a, b) => (debutDe(a) ?? 0) - (debutDe(b) ?? 0));
   const global = nouvelAccumulateur("tout", "Toutes les parties");
@@ -647,6 +653,13 @@ export function calculeLesStatistiques(
     return { cle: String(heure).padStart(2, "0"), nom: `${heure} h` };
   }).sort((a, b) => a.cle.localeCompare(b.cle));
 
+  const parJour = regroupe(matchs, (match) => {
+    const debut = debutDe(match);
+    if (debut === undefined) return undefined;
+    const jour = jourLocal(debut);
+    return { cle: jour, nom: jour };
+  }).sort((a, b) => a.cle.localeCompare(b.cle));
+
   const premier = matchs[0];
   const dernier = matchs.at(-1);
   const du = premier === undefined ? undefined : enIso(debutDe(premier));
@@ -666,6 +679,7 @@ export function calculeLesStatistiques(
     },
     series: series.map(enSerie),
     fatigue: { parRang, parHeure },
+    parJour,
     armesAdverses: armesAdverses(matchs),
     lobby: placeDansLeLobby(matchs),
     issues: issues(matchs),
