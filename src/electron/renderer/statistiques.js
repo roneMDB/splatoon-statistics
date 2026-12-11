@@ -988,6 +988,12 @@ function carteClub() {
 }
 
 /**
+ * Une etiquette de section, sur toute la largeur de la grille.
+ * @param {string} titre
+ */
+const section = (titre) => el("h2", "stats__section", titre);
+
+/**
  * Compose l'ecran.
  * @param {Ecran} ecran
  */
@@ -1013,26 +1019,31 @@ function affiche(ecran) {
   const parLobby = carte("Par lobby");
   parLobby.append(tableDeGroupes(stats.parLobby));
 
-  cartes.push(
-    parMode,
-    parStage,
-    carteGrille(ecran),
+  elements.statsContenu.replaceChildren(
+    section("Vue d'ensemble"),
+    ...cartes,
+    section("Progression"),
     carteJours(ecran),
     carteSeries(ecran),
-    parArme,
-    parLobby,
-    carteFatigue(ecran),
-    carteAdversaires(ecran),
-    carteLobby(ecran),
-    carteRecords(ecran),
     carteRang(ecran),
-    carteCoequipiers(ecran),
     carteObjectifs(ecran),
-    carteClub(),
+    section("Où tu gagnes"),
+    parMode,
+    parLobby,
+    parStage,
+    parArme,
+    carteGrille(ecran),
+    carteAdversaires(ecran),
+    section("Ton jeu"),
+    carteLobby(ecran),
+    carteFatigue(ecran),
+    carteRecords(ecran),
+    section("Ton entourage"),
+    carteCoequipiers(ecran),
     carteSessions(ecran),
-    ...(avecSalmon ? [carteSalmon(ecran)] : []),
+    carteClub(),
+    ...(avecSalmon ? [section("Salmon Run"), carteSalmon(ecran)] : []),
   );
-  elements.statsContenu.replaceChildren(...cartes);
 
   void api
     .statistiquesRotation()

@@ -1918,6 +1918,16 @@ h3.apercu__titre {
   align-items: start;
 }
 
+.stats__section {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 10px 0 0;
+}
+
+.stats__section:first-child {
+  margin-top: 0;
+}
+
 .stats__carte {
   min-width: 0;
   padding: 12px 14px;
