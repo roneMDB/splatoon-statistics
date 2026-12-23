@@ -35,9 +35,9 @@ describe("creeLesAutomatismes", () => {
 
   test("la serie finit 30 min apres la derniere partie, chaque partie repoussant l'echeance", () => {
     const { a, d } = cree();
-    a.surPartieEnvoyee();
+    a.surPartie("envoyee");
     vi.advanceTimersByTime(20 * 60_000);
-    a.surPartieEnvoyee();
+    a.surPartie("envoyee");
     vi.advanceTimersByTime(20 * 60_000);
     expect(d.onFinDeSerie).not.toHaveBeenCalled();
     vi.advanceTimersByTime(10 * 60_000);
@@ -49,12 +49,34 @@ describe("creeLesAutomatismes", () => {
     demarre();
     a.surVeilleDemarree();
     vi.advanceTimersByTime(40 * 60_000);
-    a.surPartieEnvoyee();
+    a.surPartie("envoyee");
     vi.advanceTimersByTime(40 * 60_000);
     expect(d.arreteLaVeille).not.toHaveBeenCalled();
     vi.advanceTimersByTime(5 * 60_000);
     expect(d.arreteLaVeille).toHaveBeenCalledTimes(1);
     expect(d.onArretAutomatique).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["deja", "echec"] as const)("une partie « %s » prouve qu'on joue : l'arret est repousse", (statut) => {
+    const { a, d, demarre } = cree({ arretApresMs: 30 * 60_000 });
+    demarre();
+    a.surVeilleDemarree();
+    vi.advanceTimersByTime(25 * 60_000);
+    a.surPartie(statut);
+    vi.advanceTimersByTime(25 * 60_000);
+    expect(d.arreteLaVeille).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(d.arreteLaVeille).toHaveBeenCalledTimes(1);
+  });
+
+  test("l'annonce d'un envoi ne compte pas : seule son issue repousse l'arret", () => {
+    const { a, d, demarre } = cree({ arretApresMs: 30 * 60_000 });
+    demarre();
+    a.surVeilleDemarree();
+    vi.advanceTimersByTime(25 * 60_000);
+    a.surPartie("envoi");
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(d.arreteLaVeille).toHaveBeenCalledTimes(1);
   });
 
   test("sans reglage, ou veille arretee a la main, rien ne s'arrete", () => {

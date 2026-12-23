@@ -782,7 +782,7 @@ const veille = creeLaVeille({
   reglage: REGLAGES.veille,
   onPartie: (partie) => {
     historique.surPartie(partie);
-    if (partie.statut === "envoyee") automatismes.surPartieEnvoyee();
+    automatismes.surPartie(partie.statut);
     previensDeLaPartie(partie);
   },
   onChange: (etat) => {

@@ -2,7 +2,7 @@
  * Ce qui se passe seul autour de la veille, sur minuterie :
  *
  * - **fin de serie** : une pause de `finDeSerieMs` apres la derniere partie
- *   envoyee clot la serie (la meme regle que l'historique) ;
+ *   vue clot la serie (la meme regle que l'historique) ;
  * - **arret apres inactivite** : la veille s'arrete apres `arretApresMs` sans
  *   partie nouvelle (0 : jamais) ;
  * - **demarrage a heure fixe** : la veille part chaque jour a
@@ -10,6 +10,8 @@
  *
  * N'importe pas `electron` ; les minuteries et l'horloge sont injectables.
  */
+
+import type { PartieDuPilote } from "../veille.ts";
 
 type Poignee = unknown;
 
@@ -24,8 +26,12 @@ export function prochaineEcheance(heure: string, maintenant: number): number | u
 }
 
 export type Automatismes = {
-  /** Une partie vient d'etre envoyee par la veille. */
-  surPartieEnvoyee: () => void;
+  /**
+   * La veille a vu une partie. Toute issue compte, « deja » et « echec »
+   * compris : la partie a ete jouee, quoi qu'en dise stat.ink. L'annonce
+   * (« envoi ») ne compte pas, son issue la suit.
+   */
+  surPartie: (statut: PartieDuPilote["statut"]) => void;
   surVeilleDemarree: () => void;
   surVeilleArretee: () => void;
   /** Annule toutes les minuteries. */
@@ -82,7 +88,8 @@ export function creeLesAutomatismes(dependances: {
   programmeLeDemarrage();
 
   return {
-    surPartieEnvoyee() {
+    surPartie(statut) {
+      if (statut === "envoi") return;
       efface(finDeSerie);
       finDeSerie = programme(() => {
         finDeSerie = undefined;

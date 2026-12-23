@@ -28,6 +28,7 @@ Lance par `~/repositories/s3s/stu-run.py`, qui le glisse entre Python et
 `s3s.py` dans la commande de `run_s3s.py`.
 """
 
+import email.utils
 import importlib.util
 import json
 import os
@@ -42,7 +43,8 @@ MARQUE = "@@splatoon-veille "
 VERSION = 1
 
 #: Ecart toléré par s3s entre la creation chez stat.ink et maintenant, en
-#: secondes, pour dire « déjà envoyée » (voir `post_result`).
+#: secondes, pour dire « déjà envoyée » (voir `post_result`). « Maintenant » est
+#: ici l'heure de stat.ink : voir `heure_de_la_reponse`.
 TOLERANCE_DEJA = 7
 
 #: Taille maximale du message d'erreur de stat.ink recopie dans l'evenement.
@@ -130,8 +132,19 @@ class Pilote:
                 resume["resultat"] = "clear" if charge.get("clear_waves") is not None and "fail_reason" not in charge else "fail"
         return resume
 
+    def heure_de_la_reponse(self, reponse):
+        """L'heure de stat.ink (en-tete `Date`), l'horloge locale a defaut.
+
+        s3s compare a l'horloge locale : si elle avance de quelques secondes,
+        toute partie neuve passe pour « déjà envoyée ».
+        """
+        try:
+            return email.utils.parsedate_to_datetime(reponse.headers.get("Date")).timestamp()
+        except Exception:
+            return self.horloge()
+
     def issue_de_la_reponse(self, reponse):
-        """Le statut de l'envoi, avec la meme regle que `post_result`."""
+        """Le statut de l'envoi : la regle de `post_result`, a l'heure de stat.ink."""
         if reponse.status_code != 201:
             texte = ""
             try:
@@ -147,7 +160,7 @@ class Pilote:
             cree = json.loads(reponse.text)["created_at"]["time"]
         except Exception:
             cree = None
-        if cree is not None and cree <= self.horloge() - TOLERANCE_DEJA:
+        if cree is not None and cree <= self.heure_de_la_reponse(reponse) - TOLERANCE_DEJA:
             issue["statut"] = "deja"
         return issue
 

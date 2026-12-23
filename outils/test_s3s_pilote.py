@@ -16,9 +16,11 @@ def evenements(sortie):
 
 
 class Reponse:
-    def __init__(self, status_code, location=None, cree=None, content=b""):
+    def __init__(self, status_code, location=None, cree=None, content=b"", date=None):
         self.status_code = status_code
         self.headers = {"location": location} if location else {}
+        if date:
+            self.headers["Date"] = date
         self.text = json.dumps({"created_at": {"time": cree}}) if cree is not None else "{}"
         self.content = content
 
@@ -94,6 +96,19 @@ class TestEnvoi(unittest.TestCase):
     def test_deja_envoyee_quand_stat_ink_l_avait_avant(self):
         p, sortie = pilote(maintenant=1_000_000)
         self.poste(p, "https://stat.ink/api/v3/battle", CHARGE_MATCH, Reponse(201, "https://x", cree=999_000))
+        self.assertEqual(evenements(sortie)[-1]["statut"], "deja")
+
+    def test_horloge_locale_en_avance_une_partie_neuve_reste_envoyee(self):
+        # 1_000_000 = Mon, 12 Jan 1970 13:46:40 GMT ; ce PC avance de 8 s.
+        p, sortie = pilote(maintenant=1_000_008)
+        reponse = Reponse(201, "https://x", cree=1_000_000, date="Mon, 12 Jan 1970 13:46:40 GMT")
+        self.poste(p, "https://stat.ink/api/v3/battle", CHARGE_MATCH, reponse)
+        self.assertEqual(evenements(sortie)[-1]["statut"], "envoyee")
+
+    def test_date_illisible_l_horloge_locale_sert_de_repli(self):
+        p, sortie = pilote(maintenant=1_000_000)
+        reponse = Reponse(201, "https://x", cree=999_000, date="n'importe quoi")
+        self.poste(p, "https://stat.ink/api/v3/battle", CHARGE_MATCH, reponse)
         self.assertEqual(evenements(sortie)[-1]["statut"], "deja")
 
     def test_echec_avec_le_message_du_serveur(self):
