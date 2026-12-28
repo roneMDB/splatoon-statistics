@@ -30,6 +30,8 @@ export const IPC = {
    * de sa page : elle n'appartient encore a aucune session.
    */
   readStatinkBattle: "battle:read-statink",
+  /** Les criteres de la note de performance, arme par arme, lus sur Splatelo. */
+  criteresDesArmes: "armes:criteres",
   /** Redige le compte rendu d'une session ecrite. */
   buildReport: "report:build",
   /** Fabrique la planche de manches d'une session et l'ecrit en PNG. */
@@ -226,6 +228,8 @@ export type SplatoonApi = {
   ) => Promise<import("../battleDetail.ts").BattleDetail>;
   /** Detail d'une partie lue sur stat.ink. Refuse toute adresse qui n'est pas celle d'un match. */
   readStatinkBattle: (url: string) => Promise<import("../battleDetail.ts").BattleDetail>;
+  /** `undefined` si Splatelo n'a jamais pu etre lu. `metsAJour` : le relit tout de suite, et rejette en cas d'echec. */
+  criteresDesArmes: (metsAJour?: boolean) => Promise<import("../notePerf.ts").CriteresDesArmes | undefined>;
   /** Rend le compte rendu en Markdown, pret a etre colle. */
   buildReport: (input: BuildReportInput) => Promise<string>;
   /**

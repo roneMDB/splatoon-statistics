@@ -20,6 +20,7 @@ import {
   libelleDuStage,
   nomDeLArme,
 } from "./libelles.fr.ts";
+import { notesDeLaManche, type FacteursDesArmes, type NoteDeManche } from "./notePerf.ts";
 import type { KeyedName, StatinkBattle, StatinkTeamMember } from "./statink/types.ts";
 
 /** Une piece d'equipement et ses capacites, la principale en tete. */
@@ -52,6 +53,8 @@ export type JoueurDeManche = {
   /** Vide quand stat.ink ne donne pas l'equipement. */
   equipement: PieceEquipee[];
   bilan: BilanDeManche;
+  /** Absente sans facteurs d'arme, ou sans statistiques du joueur. */
+  note?: NoteDeManche;
 };
 
 /** Score de fin de manche, meme forme que dans l'analyse de compte rendu. */
@@ -290,8 +293,27 @@ function bilanDe(
   };
 }
 
-/** Aplatit une manche en vue detaillee, deja traduite. */
-export function toBattleDetail(battle: StatinkBattle): BattleDetail {
+/** Les notes des joueurs, par joueur ; ceux sans statistiques ne comptent pas. */
+function notesDe(battle: StatinkBattle, facteurs: FacteursDesArmes): Map<StatinkTeamMember, NoteDeManche> {
+  const membres = [...(battle.our_team_members ?? []), ...(battle.their_team_members ?? [])].filter(
+    (membre) => membre.kill !== null && membre.death !== null,
+  );
+  const notes = notesDeLaManche(
+    membres.map((membre) => ({
+      nomDeLArme: nomDeLArme(membre.weapon?.key, membre.weapon?.name?.en_US),
+      kill: nombre(membre.kill),
+      assist: nombre(membre.assist),
+      death: nombre(membre.death),
+      special: nombre(membre.special),
+      inked: nombre(membre.inked),
+    })),
+    facteurs,
+  );
+  return new Map(membres.map((membre, rang) => [membre, notes[rang] as NoteDeManche]));
+}
+
+/** Aplatit une manche en vue detaillee, deja traduite. Avec `facteurs`, chaque joueur est note. */
+export function toBattleDetail(battle: StatinkBattle, facteurs?: FacteursDesArmes): BattleDetail {
   const debutMs = Date.parse(battle.start_at?.iso8601 ?? "");
   const finMs = Date.parse(battle.end_at?.iso8601 ?? "");
   const dureeSecondes =
@@ -305,8 +327,12 @@ export function toBattleDetail(battle: StatinkBattle): BattleDetail {
         .map(libelleDeLaMedaille)
     : [];
 
+  const notes = facteurs === undefined ? undefined : notesDe(battle, facteurs);
   const equipeDe = (membres: StatinkTeamMember[] | null) =>
-    (membres ?? []).map((membre) => joueurDe(membre, membres ?? [], dureeSecondes));
+    (membres ?? []).map((membre) => {
+      const note = notes?.get(membre);
+      return { ...joueurDe(membre, membres ?? [], dureeSecondes), ...(note !== undefined ? { note } : {}) };
+    });
 
   return {
     uuid: battle.uuid,

@@ -388,6 +388,9 @@
             <button type="button" role="tab" class="onglet-principal" id="onglet-statistiques" aria-controls="statistiques">
               Statistiques
             </button>
+            <button type="button" role="tab" class="onglet-principal" id="onglet-armes" aria-controls="armes">
+              Armes
+            </button>
           </div>
 
           <!--
@@ -532,6 +535,38 @@
           </div>
 
           <!-- Statistiques sur l'historique (voir statistiques.js). -->
+          <section class="envois armes" id="armes" role="tabpanel" aria-labelledby="onglet-armes" hidden>
+            <div class="envois__entete">
+              <h3>Critères de performance Splatelo</h3>
+              <button type="button" class="bouton--discret" id="bouton-armes-relire" title="Relire les critères sur Splatelo maintenant">
+                Mettre à jour
+              </button>
+            </div>
+            <p class="armes__etat" id="armes-etat" role="status"></p>
+            <div id="armes-contenu" hidden>
+              <p class="armes__source" id="armes-source"></p>
+              <p class="armes__source" id="armes-lecture"></p>
+              <p class="armes__texte">
+                Ces critères sont ceux de Splatelo, pas ceux de Nintendo. La note compare ce que fait un
+                joueur à ce qu'on attend de son arme : 1 est la moyenne de l'arme. Le poids de chaque
+                critère est le même pour toutes les armes :
+              </p>
+              <dl class="envoi__bilan" id="armes-poids"></dl>
+              <p class="armes__texte">
+                Ce qui change d'une arme à l'autre, c'est l'attendu : 1,30 en spéciaux veut dire 30 % de
+                spéciaux de plus qu'un joueur moyen. En <span class="armes__haut">jaune</span>, l'attendu est
+                nettement plus haut que la moyenne ; en <span class="armes__bas">rose</span>, nettement plus bas.
+                Une arme absente de la liste compte comme une arme moyenne.
+              </p>
+              <div class="armes__filtres">
+                <input type="search" id="armes-recherche" placeholder="Chercher une arme" aria-label="Chercher une arme" />
+                <label><input type="checkbox" id="armes-miennes" /> Mes armes seulement</label>
+                <span class="armes__compte" id="armes-compte" role="status"></span>
+              </div>
+              <table class="armes__tableau" id="armes-tableau"></table>
+            </div>
+          </section>
+
           <section class="stats" id="statistiques" role="tabpanel" aria-labelledby="onglet-statistiques" hidden>
             <div class="stats__barre">
               <button type="button" class="stats__bouton-filtres" id="bouton-stats-filtres" aria-expanded="false" aria-controls="stats-filtres">

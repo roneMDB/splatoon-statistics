@@ -34,6 +34,7 @@ import {
 import { armesConnues } from "../armes.fr.ts";
 import { toBattleRows } from "../battleRows.ts";
 import { toBattleDetail } from "../battleDetail.ts";
+import { criteresDesArmes } from "../notePerf.ts";
 import { cheminDuNavigateur, estUneUrlStatink, saitOuvrirUnLien } from "../lienExterne.ts";
 import { saitOuvrirExplorer } from "../revelePlanche.ts";
 import { parseSessionType, SESSION_TYPES, TYPES_AVEC_EQUIPES } from "../sessionMeta.ts";
@@ -70,6 +71,7 @@ import { litLesHoraires } from "../rotation.ts";
 import { enCsv } from "../exportCsv.ts";
 import { envoieSurDiscord } from "../discord.ts";
 import { cleDuStageSplatnet, libelleDuMode, libelleDuResultat, libelleDuStage } from "../libelles.fr.ts";
+import { creeLesFacteurs } from "./facteursHandler.ts";
 import { creeLEmulateur } from "./emulateurHandler.ts";
 import { demarreObsSiBesoin, messageObs } from "./obsHandler.ts";
 import { commandesObs } from "../obs.ts";
@@ -281,6 +283,9 @@ ipcMain.handle(
 
 ipcMain.handle(IPC.deleteSession, (_event, path: string) => deleteSession(path));
 
+/** Facteurs d'arme de la note de performance, lus sur Splatelo et gardes un jour. */
+const facteursDesArmes = creeLesFacteurs({ chemin: join(app.getPath("userData"), "facteurs-splatelo.json") });
+
 ipcMain.handle(IPC.readBattle, async (_event, input: ReadBattleInput) => {
   // readSession refuse tout chemin hors du dossier des sessions.
   const file = await readSession(input.path);
@@ -288,7 +293,7 @@ ipcMain.handle(IPC.readBattle, async (_event, input: ReadBattleInput) => {
   if (battle === undefined) {
     throw new Error("Cette manche ne figure pas dans la session.");
   }
-  return toBattleDetail(battle);
+  return toBattleDetail(battle, await facteursDesArmes.lis());
 });
 
 /**
@@ -394,7 +399,19 @@ ipcMain.handle(IPC.historiqueSynchronise, (_event, force: unknown) => historique
  */
 ipcMain.handle(IPC.readStatinkBattle, async (_event, url: unknown) => {
   if (typeof url !== "string") throw new Error("Cette adresse n'est pas celle d'un match stat.ink.");
-  return toBattleDetail(await historique.match(url));
+  const [match, facteurs] = await Promise.all([historique.match(url), facteursDesArmes.lis()]);
+  return toBattleDetail(match, facteurs);
+});
+
+ipcMain.handle(IPC.criteresDesArmes, async (_event, metsAJour: unknown) => {
+  const facteurs = await (metsAJour === true ? facteursDesArmes.metsAJour() : facteursDesArmes.lis());
+  if (facteurs === undefined) return undefined;
+  const mesArmes = historique.base().toutes().map((partie) => partie.arme);
+  const lusLe = facteursDesArmes.derniereLecture();
+  return {
+    ...criteresDesArmes(facteurs, mesArmes.filter((arme) => arme !== undefined)),
+    ...(lusLe !== undefined ? { lusLe } : {}),
+  };
 });
 
 /**
@@ -914,6 +931,8 @@ void app.whenReady().then(() => {
   if (REGLAGES.veille.auDemarrage) veille.demarre();
   // Les matchs envoyes depuis la derniere fois (par le cron, notamment).
   void historique.synchronise();
+  // Les facteurs d'arme de Splatelo, relus s'ils ont plus d'un jour.
+  void facteursDesArmes.lis();
   // OBS accompagne les sessions : lance s'il ne tourne pas, laisse tel quel sinon.
   void demarreObsSiBesoin({
     lance: spawn,

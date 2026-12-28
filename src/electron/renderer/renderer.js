@@ -10,6 +10,7 @@
  * charge tous, habille la fenetre et remplit ce qui vient du noyau.
  */
 
+import "./armes.js";
 import "./compteRendu.js";
 import { api, bandeau, elements, messageDe } from "./elements.js";
 import { etat } from "./etat.js";

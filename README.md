@@ -52,9 +52,9 @@ La veille part seule à l'ouverture de l'application (réglage « Lancer la veil
 de la colonne des sessions, la relance. Elle lance `s3s-sync -r -M 60` dans WSL :
 vos parties partent sur stat.ink au fil de la session, sans terminal ouvert.
 Sous le bouton, l'application dit où en est la veille (rattrapage, attente avec le décompte avant la prochaine vérification,
-rafraîchissement des jetons) et en fait le bilan. À droite, trois onglets :
+rafraîchissement des jetons) et en fait le bilan. À droite, quatre onglets :
 **Nouvelle session** (le formulaire de récupération), **Statistiques** (voir
-plus bas) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
+plus bas), **Armes** (les critères de performance de Splatelo pour chaque arme) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
 par jour : heure, mode, stage, résultat et score, mes chiffres (kills/assistances/morts ·
 spéciaux, ou œufs d'or et vagues en Salmon Run), puis « envoyée ✓ » avec un lien
 vers stat.ink, ou « échec de l'envoi » (la réponse de stat.ink au survol) et un
@@ -65,7 +65,10 @@ l'encrage, et selon le match le rang, les points gagnés ou perdus et la puissan
 participation, éliminations et encre par minute, part d'encre, place dans
 l'équipe), les statistiques des huit joueurs avec le total de chaque équipe, et
 mon équipement ; un clic sur un joueur ouvre ses propres indicateurs et son
-équipement. Des
+équipement. Chaque joueur reçoit une note de performance selon son arme, d'après la
+méthode publiée par [Splatelo](https://splatelo.esportbros.tv) : 1 est la moyenne de
+l'arme. Les facteurs d'arme sont relus sur leur site au lancement, une fois par jour au plus, et gardés
+en local (**Mettre à jour**, dans l'onglet Armes, les relit tout de suite) ; sans eux, les parties s'affichent sans note. Des
 filtres (mode, résultat, jour, échecs seulement) bornent la liste. En tête, la
 dernière série (parties séparées de moins de 30 minutes) : bilan, série de
 victoires ou de défaites en cours, frise, et « Récupérer ces parties », qui
@@ -653,6 +656,7 @@ structure, types et valeurs dont le code dépend.
 | `src/battleDetail.ts` | Détail d'une manche, à la demande |
 | `src/lienExterne.ts` | Ce qu'on accepte d'ouvrir, et si la machine sait le faire |
 | `src/veille.ts` | Veille s3s : commandes de lancement et d'arrêt, lecture des événements du pilote |
+| `src/notePerf.ts` | Note de performance selon l'arme (méthode Splatelo) ; facteurs lus et gardés par `src/electron/facteursHandler.ts` |
 | `src/historique.ts` | Historique des parties envoyées : base SQLite (`node:sqlite`), fusion veille + stat.ink par `uuid`, Salmon Run, filtres |
 | `src/statistiques.ts` | Statistiques calculées sur l'historique (module pur) |
 | `src/rotation.ts` | Rotation en cours, lue sur splatoon3.ink, et mon bilan sur chaque stage |
@@ -692,8 +696,9 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/renderer/compteRendu.js` | Compte rendu et planche |
 | `src/electron/renderer/reglages.js` | Écran des réglages |
 | `src/electron/renderer/veille.js` | Bouton et suivi de la veille s3s |
-| `src/electron/renderer/onglets.js` | Onglets « Nouvelle session », « Parties envoyées » (ouvert au lancement) et « Statistiques » |
+| `src/electron/renderer/onglets.js` | Onglets « Nouvelle session », « Parties envoyées » (ouvert au lancement), « Statistiques » et « Armes » |
 | `src/electron/renderer/statistiques.js` | Onglet « Statistiques » : cartes, grille, courbes, rotation, club |
+| `src/electron/renderer/armes.js` | Critères de performance de Splatelo, arme par arme |
 | `src/electron/renderer/envois.js` | Parties envoyées (l'historique), jour par jour, dépliables sur leurs statistiques |
 | `src/electron/renderer/markdown.js` | Rendu de l'aperçu. Moitié pure testée, DOM sans `innerHTML` |
 

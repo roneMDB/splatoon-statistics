@@ -27,6 +27,7 @@ const CANAUX = {
   deleteSession: "session:delete",
   readBattle: "battle:read",
   readStatinkBattle: "battle:read-statink",
+  criteresDesArmes: "armes:criteres",
   buildReport: "report:build",
   buildPlanche: "planche:build",
   revealPlanche: "planche:reveal",
@@ -90,6 +91,8 @@ contextBridge.exposeInMainWorld("splatoonApi", {
   readBattle: (input: unknown) => ipcRenderer.invoke(CANAUX.readBattle, input),
 
   readStatinkBattle: (url: string) => ipcRenderer.invoke(CANAUX.readStatinkBattle, url),
+
+  criteresDesArmes: (metsAJour?: boolean) => ipcRenderer.invoke(CANAUX.criteresDesArmes, metsAJour === true),
 
   buildReport: (input: unknown) => ipcRenderer.invoke(CANAUX.buildReport, input),
 

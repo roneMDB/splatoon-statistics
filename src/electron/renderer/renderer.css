@@ -752,19 +752,20 @@ button:disabled {
  */
 .onglets-principaux {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0 0 18px;
 }
 
 .onglet-principal {
   position: relative;
-  padding: 3px 14px 1px;
+  padding: 3px 11px 1px;
   border: 2px solid var(--trait);
   border-radius: 0;
   background: transparent;
   color: var(--texte-doux);
   font-family: var(--titre);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 400;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -1029,7 +1030,7 @@ button:disabled {
   }
 
   .envoi__joueurs .envoi__arme {
-    max-width: 11em;
+    max-width: 8.5em;
   }
 }
 
@@ -1131,6 +1132,13 @@ button:disabled {
 .envoi__bilan dd {
   margin: 0;
   font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.envoi__attendu {
+  margin: 8px 0 0;
+  color: var(--texte-doux);
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1307,6 +1315,99 @@ button:disabled {
 
 .envois__synchro--erreur {
   color: var(--erreur);
+}
+
+/* --- Criteres de performance par arme --- */
+
+.armes__texte,
+.armes__source,
+.armes__etat {
+  max-width: 46em;
+  margin: 8px 0 0;
+}
+
+.armes__source,
+.armes__etat,
+.armes__compte {
+  color: var(--texte-doux);
+  font-size: 13px;
+}
+
+.armes__filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 16px 0 8px;
+}
+
+.armes__filtres input[type="search"] {
+  width: 16em;
+}
+
+.armes__filtres label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.armes__filtres input[type="checkbox"] {
+  width: auto;
+}
+
+.armes__compte {
+  margin-left: auto;
+}
+
+.armes__tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.armes__tableau th,
+.armes__tableau td {
+  padding: 3px 8px 2px;
+  border-bottom: 1px solid var(--trait);
+  font-weight: 400;
+  text-align: right;
+}
+
+.armes__tableau th:first-child {
+  text-align: left;
+}
+
+.armes__tableau tbody tr:hover {
+  background: rgba(242, 243, 250, 0.04);
+}
+
+/* Un en-tete de colonne est un bouton, sans en avoir l'allure. */
+.armes__tableau .armes__tri {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 12.5px;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.armes__tableau .armes__tri:hover {
+  color: var(--texte);
+  transform: none;
+}
+
+.armes__haut {
+  color: var(--victoire);
+}
+
+.armes__bas {
+  color: var(--defaite);
 }
 
 /* --- Manches --- */

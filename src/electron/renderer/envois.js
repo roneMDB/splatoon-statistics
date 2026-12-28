@@ -202,15 +202,52 @@ function texteDesInfos(partie) {
   return morceaux.filter((morceau) => morceau !== undefined).join(" · ");
 }
 
+/** « 1,12 ». */
+/** @param {import("../../notePerf.ts").NoteDeManche} note */
+const texteDeLaNote = (note) =>
+  note.valeur.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Ce qu'on attendait de l'arme d'un joueur, a cote de ce qu'il a fait. Vide
+ * sans note.
+ * @param {JoueurDeManche} joueur
+ */
+function attenduDuJoueur(joueur) {
+  const { note } = joueur;
+  if (note === undefined) return [];
+  const ligne = document.createElement("p");
+  ligne.className = "envoi__attendu";
+  const morceaux = /** @type {const} */ ([
+    ["kill", "élim."],
+    ["assist", "assist."],
+    ["death", "morts"],
+    ["special", "spé"],
+    ["inked", "encre"],
+  ]).map(([mesure, nom]) => {
+    const chiffres = mesure === "inked" ? 0 : 1;
+    const attendu = note.attendu[mesure].toLocaleString("fr-FR", { maximumFractionDigits: chiffres });
+    return `${enFrancais(joueur[mesure])} ${nom} (${attendu})`;
+  });
+  ligne.textContent =
+    `Fait (attendu de l'arme) : ${morceaux.join(" · ")}` +
+    (note.armeConnue ? "" : " — arme sans facteurs, comptée comme moyenne");
+  return [ligne];
+}
+
 /**
  * Les indicateurs d'un joueur sur la manche, une case chacun.
- * @param {import("../../battleDetail.ts").BilanDeManche} bilan
+ * @param {JoueurDeManche} joueur
  * @param {number} taille Nombre de joueurs dans son equipe.
  */
-function casesDuBilan(bilan, taille) {
+function casesDuBilan({ bilan, note }, taille) {
   const liste = document.createElement("dl");
   liste.className = "envoi__bilan";
   for (const [nom, valeur, titre] of /** @type {[string, string | undefined, string][]} */ ([
+    [
+      "Note",
+      note === undefined ? undefined : `${texteDeLaNote(note)} (${note.place}ᵉ / ${note.sur})`.replace("(1ᵉ", "(1ᵉʳ"),
+      "Note de performance selon l'arme (méthode Splatelo) : 1 = la moyenne de l'arme. Place parmi les joueurs de la manche.",
+    ],
     ["Ratio", enFrancais(bilan.ratio), "Éliminations par mort"],
     [
       "Participation",
@@ -292,6 +329,7 @@ function ligneDuTotal(joueurs) {
     enFrancais(somme("inked")),
     enFrancais(Math.round((10 * somme("kill")) / Math.max(1, somme("death"))) / 10),
     "",
+    "",
   ]) {
     const cellule = document.createElement("td");
     cellule.className = "envoi__nombre";
@@ -303,7 +341,7 @@ function ligneDuTotal(joueurs) {
 
 /**
  * Le tableau des huit joueurs : arme, K (A), morts, speciaux, encre,
- * ratio, participation.
+ * ratio, participation, note.
  * @param {BattleDetail} detail
  */
 function tableauDesJoueurs(detail) {
@@ -321,6 +359,7 @@ function tableauDesJoueurs(detail) {
     ["Encre", "Points d'encrage"],
     ["Ratio", "Éliminations par mort"],
     ["Part.", "Participation : part des éliminations de l'équipe avec une élimination ou une assistance du joueur"],
+    ["Note", "Note de performance selon l'arme (méthode Splatelo) : 1 = la moyenne de l'arme"],
   ])) {
     const cellule = document.createElement("th");
     cellule.scope = "col";
@@ -351,7 +390,7 @@ function tableauDesJoueurs(detail) {
 }
 
 /** Nombre de colonnes du tableau des joueurs. */
-const COLONNES = 8;
+const COLONNES = 9;
 
 /**
  * La ligne d'un joueur, et celle que son nom deplie : ses indicateurs et son
@@ -377,7 +416,7 @@ function lignesDuJoueur(joueur, taille) {
   suite.hidden = true;
   const cellule = document.createElement("td");
   cellule.colSpan = COLONNES;
-  cellule.append(casesDuBilan(joueur.bilan, taille));
+  cellule.append(casesDuBilan(joueur, taille), ...attenduDuJoueur(joueur));
   if (joueur.equipement.length > 0) cellule.append(equipementDuJoueur(joueur));
   suite.append(cellule);
 
@@ -413,6 +452,7 @@ function ligneDeJoueur(joueur) {
     joueur.inked.toLocaleString("fr-FR"),
     enFrancais(joueur.bilan.ratio),
     joueur.bilan.participation === undefined ? "—" : `${joueur.bilan.participation} %`,
+    joueur.note === undefined ? "—" : texteDeLaNote(joueur.note),
   ]) {
     const cellule = document.createElement("td");
     cellule.className = "envoi__nombre";
@@ -463,7 +503,7 @@ function remplisLeDetail(bloc, url) {
         contenu.push(medailles);
       }
 
-      if (moi !== undefined) contenu.push(casesDuBilan(moi.bilan, detail.nous.length));
+      if (moi !== undefined) contenu.push(casesDuBilan(moi, detail.nous.length), ...attenduDuJoueur(moi));
       const equipement = moi === undefined || moi.equipement.length === 0 ? [] : [equipementDuJoueur(moi)];
 
       const pied = document.createElement("p");

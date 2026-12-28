@@ -37,6 +37,7 @@ const FONCTIONS = [
   ["deleteSession", "deleteSession"],
   ["readBattle", "readBattle"],
   ["readStatinkBattle", "readStatinkBattle"],
+  ["criteresDesArmes", "criteresDesArmes"],
   ["buildReport", "buildReport"],
   ["buildPlanche", "buildPlanche"],
   ["revealPlanche", "revealPlanche"],
