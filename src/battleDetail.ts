@@ -51,6 +51,7 @@ export type JoueurDeManche = {
   deconnecte: boolean;
   /** Vide quand stat.ink ne donne pas l'equipement. */
   equipement: PieceEquipee[];
+  bilan: BilanDeManche;
 };
 
 /** Score de fin de manche, meme forme que dans l'analyse de compte rendu. */
@@ -70,17 +71,17 @@ export type ContexteDeManche = {
   serie?: { victoires: number; defaites: number };
 };
 
-/** Mes indicateurs, calcules sur la manche. Un indicateur sans donnee est omis. */
+/** Les indicateurs d'un joueur, calcules sur la manche. Un indicateur sans donnee est omis. */
 export type BilanDeManche = {
   /** Eliminations par mort ; une manche sans mort compte comme une. */
   ratio: number;
-  /** Part des eliminations de l'equipe ou j'ai pris part, en %. */
+  /** Part des eliminations de l'equipe ou il a pris part, en %. */
   participation?: number;
   killsParMinute?: number;
   encreParMinute?: number;
   /** Part de l'encrage de l'equipe, en %. */
   partDEncre?: number;
-  /** Ma place dans l'equipe, 1 en tete. */
+  /** Sa place dans l'equipe, 1 en tete. */
   rangDansLEquipe?: number;
 };
 
@@ -109,8 +110,6 @@ export type BattleDetail = {
   /** Nom francais du lobby. */
   lobby?: string;
   contexte: ContexteDeManche;
-  /** Absent si je ne suis pas dans la manche. */
-  bilan?: BilanDeManche;
   /**
    * Couleurs d'encre reelles des deux equipes, en RGBA hexadecimal tel que
    * stat.ink les donne (`a0c937ff`). Non validees ici, comme les pseudos :
@@ -167,7 +166,11 @@ function equipementDe(membre: StatinkTeamMember): PieceEquipee[] {
   return pieces;
 }
 
-function joueurDe(membre: StatinkTeamMember): JoueurDeManche {
+function joueurDe(
+  membre: StatinkTeamMember,
+  equipe: readonly StatinkTeamMember[],
+  dureeSecondes: number | undefined,
+): JoueurDeManche {
   const weapon = membre.weapon;
   const nom = nomDeLArme(weapon?.key, weapon?.name?.en_US);
 
@@ -184,6 +187,7 @@ function joueurDe(membre: StatinkTeamMember): JoueurDeManche {
     inked: nombre(membre.inked),
     deconnecte: membre.disconnected === true,
     equipement: equipementDe(membre),
+    bilan: bilanDe(membre, equipe, dureeSecondes),
   };
 }
 
@@ -261,22 +265,22 @@ export function lisLeContexte(battle: Record<string, unknown>): ContexteDeManche
 
 const auDixieme = (valeur: number) => Math.round(valeur * 10) / 10;
 
-function bilanDe(battle: StatinkBattle, dureeSecondes: number | undefined): BilanDeManche | undefined {
-  const equipe = battle.our_team_members ?? [];
-  const moi = equipe.find((membre) => membre.me);
-  if (moi === undefined) return undefined;
-
-  const kill = nombre(moi.kill);
-  const inked = nombre(moi.inked);
+function bilanDe(
+  joueur: StatinkTeamMember,
+  equipe: readonly StatinkTeamMember[],
+  dureeSecondes: number | undefined,
+): BilanDeManche {
+  const kill = nombre(joueur.kill);
+  const inked = nombre(joueur.inked);
   const killsDeLEquipe = equipe.reduce((somme, membre) => somme + nombre(membre.kill), 0);
   const encreDeLEquipe = equipe.reduce((somme, membre) => somme + nombre(membre.inked), 0);
   const minutes = dureeSecondes === undefined ? undefined : dureeSecondes / 60;
-  const rang = nombreOuRien(moi.rank_in_team);
+  const rang = nombreOuRien(joueur.rank_in_team);
 
   return {
-    ratio: auDixieme(kill / Math.max(1, nombre(moi.death))),
+    ratio: auDixieme(kill / Math.max(1, nombre(joueur.death))),
     ...(killsDeLEquipe > 0
-      ? { participation: Math.min(100, Math.round((100 * (kill + nombre(moi.assist))) / killsDeLEquipe)) }
+      ? { participation: Math.min(100, Math.round((100 * (kill + nombre(joueur.assist))) / killsDeLEquipe)) }
       : {}),
     ...(minutes !== undefined
       ? { killsParMinute: auDixieme(kill / minutes), encreParMinute: Math.round(inked / minutes) }
@@ -301,7 +305,8 @@ export function toBattleDetail(battle: StatinkBattle): BattleDetail {
         .map(libelleDeLaMedaille)
     : [];
 
-  const bilan = bilanDe(battle, dureeSecondes);
+  const equipeDe = (membres: StatinkTeamMember[] | null) =>
+    (membres ?? []).map((membre) => joueurDe(membre, membres ?? [], dureeSecondes));
 
   return {
     uuid: battle.uuid,
@@ -321,14 +326,13 @@ export function toBattleDetail(battle: StatinkBattle): BattleDetail {
       ? { lobby: libelleDuLobby(battle.lobby.key, battle.lobby.name?.en_US) }
       : {}),
     contexte: lisLeContexte(battle),
-    ...(bilan !== undefined ? { bilan } : {}),
     ...(typeof battle["our_team_color"] === "string"
       ? { couleurNous: battle["our_team_color"] }
       : {}),
     ...(typeof battle["their_team_color"] === "string"
       ? { couleurEux: battle["their_team_color"] }
       : {}),
-    nous: (battle.our_team_members ?? []).map(joueurDe),
-    eux: (battle.their_team_members ?? []).map(joueurDe),
+    nous: equipeDe(battle.our_team_members),
+    eux: equipeDe(battle.their_team_members),
   };
 }

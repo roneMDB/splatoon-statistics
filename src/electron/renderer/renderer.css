@@ -1027,6 +1027,10 @@ button:disabled {
   .envoi__infos {
     white-space: normal;
   }
+
+  .envoi__joueurs .envoi__arme {
+    max-width: 11em;
+  }
 }
 
 .envoi--victoire .envoi__resultat {
@@ -1197,6 +1201,48 @@ button:disabled {
   max-width: 16em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.envoi__depliable {
+  cursor: pointer;
+}
+
+.envoi__depliable:hover {
+  background: rgba(242, 243, 250, 0.06);
+}
+
+/* Le nom d'un joueur est un bouton, sans en avoir l'allure. */
+.envoi__joueurs .envoi__joueur {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  cursor: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.envoi__joueurs .envoi__joueur:hover,
+.envoi__joueurs .envoi__joueur:active {
+  transform: none;
+}
+
+.envoi__joueurs .envoi__joueur::before {
+  content: "▸ ";
+  color: var(--texte-doux);
+}
+
+.envoi__joueurs .envoi__joueur[aria-expanded="true"]::before {
+  content: "▾ ";
+}
+
+.envoi__joueurs .envoi__suite td {
+  padding: 0 0 10px 14px;
+  white-space: normal;
 }
 
 .envoi__moi {

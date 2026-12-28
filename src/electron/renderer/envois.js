@@ -203,9 +203,9 @@ function texteDesInfos(partie) {
 }
 
 /**
- * Mes indicateurs sur la manche, une case chacun.
+ * Les indicateurs d'un joueur sur la manche, une case chacun.
  * @param {import("../../battleDetail.ts").BilanDeManche} bilan
- * @param {number} taille Nombre de joueurs dans mon equipe.
+ * @param {number} taille Nombre de joueurs dans son equipe.
  */
 function casesDuBilan(bilan, taille) {
   const liste = document.createElement("dl");
@@ -215,7 +215,7 @@ function casesDuBilan(bilan, taille) {
     [
       "Participation",
       bilan.participation === undefined ? undefined : `${bilan.participation} %`,
-      "Part des éliminations de l'équipe où j'ai une élimination ou une assistance",
+      "Part des éliminations de l'équipe avec une élimination ou une assistance du joueur",
     ],
     [
       "Élim. / min",
@@ -230,12 +230,12 @@ function casesDuBilan(bilan, taille) {
     [
       "Part d'encre",
       bilan.partDEncre === undefined ? undefined : `${bilan.partDEncre} %`,
-      "Ma part de l'encrage de l'équipe",
+      "Part de l'encrage de l'équipe",
     ],
     [
       "Place",
       bilan.rangDansLEquipe === undefined ? undefined : `${bilan.rangDansLEquipe} / ${taille}`,
-      "Ma place dans le classement de l'équipe",
+      "Place dans le classement de l'équipe",
     ],
   ])) {
     if (valeur === undefined) continue;
@@ -252,10 +252,10 @@ function casesDuBilan(bilan, taille) {
 }
 
 /**
- * Mon equipement : une ligne par piece, la capacite principale en tete.
+ * L'equipement d'un joueur : une ligne par piece, la capacite principale en tete.
  * @param {JoueurDeManche} joueur
  */
-function monEquipement(joueur) {
+function equipementDuJoueur(joueur) {
   const liste = document.createElement("ul");
   liste.className = "envoi__equipement";
   for (const { piece, capacites } of joueur.equipement) {
@@ -290,6 +290,8 @@ function ligneDuTotal(joueurs) {
     String(somme("death")),
     String(somme("special")),
     enFrancais(somme("inked")),
+    enFrancais(Math.round((10 * somme("kill")) / Math.max(1, somme("death"))) / 10),
+    "",
   ]) {
     const cellule = document.createElement("td");
     cellule.className = "envoi__nombre";
@@ -300,7 +302,8 @@ function ligneDuTotal(joueurs) {
 }
 
 /**
- * Le tableau des huit joueurs : arme, K (A), morts, speciaux, encre.
+ * Le tableau des huit joueurs : arme, K (A), morts, speciaux, encre,
+ * ratio, participation.
  * @param {BattleDetail} detail
  */
 function tableauDesJoueurs(detail) {
@@ -316,6 +319,8 @@ function tableauDesJoueurs(detail) {
     ["M", "Morts"],
     ["Spé", "Spéciaux"],
     ["Encre", "Points d'encrage"],
+    ["Ratio", "Éliminations par mort"],
+    ["Part.", "Participation : part des éliminations de l'équipe avec une élimination ou une assistance du joueur"],
   ])) {
     const cellule = document.createElement("th");
     cellule.scope = "col";
@@ -335,14 +340,54 @@ function tableauDesJoueurs(detail) {
     ligneDeCamp.className = "envoi__camp";
     const camp = document.createElement("th");
     camp.scope = "rowgroup";
-    camp.colSpan = 6;
+    camp.colSpan = COLONNES;
     camp.textContent = titre;
     ligneDeCamp.append(camp);
-    corps.append(ligneDeCamp, ...joueurs.map(ligneDeJoueur));
+    corps.append(ligneDeCamp, ...joueurs.flatMap((joueur) => lignesDuJoueur(joueur, joueurs.length)));
     if (joueurs.length > 0) corps.append(ligneDuTotal(joueurs));
     table.append(corps);
   }
   return table;
+}
+
+/** Nombre de colonnes du tableau des joueurs. */
+const COLONNES = 8;
+
+/**
+ * La ligne d'un joueur, et celle que son nom deplie : ses indicateurs et son
+ * equipement. Les miens sont deja autour du tableau : ma ligne ne se deplie pas.
+ * @param {JoueurDeManche} joueur
+ * @param {number} taille Nombre de joueurs dans son equipe.
+ */
+function lignesDuJoueur(joueur, taille) {
+  const ligne = ligneDeJoueur(joueur);
+  const nom = ligne.querySelector("th");
+  if (joueur.moi || nom === null) return [ligne];
+
+  const bouton = document.createElement("button");
+  bouton.type = "button";
+  bouton.className = "envoi__joueur";
+  bouton.title = "Afficher les indicateurs et l'équipement du joueur";
+  bouton.setAttribute("aria-expanded", "false");
+  bouton.textContent = joueur.nom;
+  nom.replaceChildren(bouton);
+
+  const suite = document.createElement("tr");
+  suite.className = "envoi__suite";
+  suite.hidden = true;
+  const cellule = document.createElement("td");
+  cellule.colSpan = COLONNES;
+  cellule.append(casesDuBilan(joueur.bilan, taille));
+  if (joueur.equipement.length > 0) cellule.append(equipementDuJoueur(joueur));
+  suite.append(cellule);
+
+  // Le clic vaut sur toute la ligne ; le bouton sert au clavier.
+  ligne.classList.add("envoi__depliable");
+  ligne.addEventListener("click", () => {
+    suite.hidden = !suite.hidden;
+    bouton.setAttribute("aria-expanded", String(!suite.hidden));
+  });
+  return [ligne, suite];
 }
 
 /** @param {JoueurDeManche} joueur */
@@ -366,6 +411,8 @@ function ligneDeJoueur(joueur) {
     String(joueur.death),
     String(joueur.special),
     joueur.inked.toLocaleString("fr-FR"),
+    enFrancais(joueur.bilan.ratio),
+    joueur.bilan.participation === undefined ? "—" : `${joueur.bilan.participation} %`,
   ]) {
     const cellule = document.createElement("td");
     cellule.className = "envoi__nombre";
@@ -399,6 +446,7 @@ function remplisLeDetail(bloc, url) {
 
       /** @type {HTMLElement[]} */
       const contenu = [resume];
+      const moi = detail.nous.find((joueur) => joueur.moi);
       const enjeu = [detail.lobby, detail.contexte.evenement, ...morceauxDuContexte(detail.contexte)].filter(
         (morceau) => morceau !== undefined,
       );
@@ -415,9 +463,8 @@ function remplisLeDetail(bloc, url) {
         contenu.push(medailles);
       }
 
-      if (detail.bilan !== undefined) contenu.push(casesDuBilan(detail.bilan, detail.nous.length));
-      const moi = detail.nous.find((joueur) => joueur.moi);
-      const equipement = moi === undefined || moi.equipement.length === 0 ? [] : [monEquipement(moi)];
+      if (moi !== undefined) contenu.push(casesDuBilan(moi.bilan, detail.nous.length));
+      const equipement = moi === undefined || moi.equipement.length === 0 ? [] : [equipementDuJoueur(moi)];
 
       const pied = document.createElement("p");
       pied.className = "envoi__pied";

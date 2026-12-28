@@ -64,7 +64,8 @@ l'encrage, et selon le match le rang, les points gagnés ou perdus et la puissan
 (stage et danger en Salmon Run). Une ligne de match se déplie sur mes indicateurs (ratio,
 participation, éliminations et encre par minute, part d'encre, place dans
 l'équipe), les statistiques des huit joueurs avec le total de chaque équipe, et
-mon équipement. Des
+mon équipement ; un clic sur un joueur ouvre ses propres indicateurs et son
+équipement. Des
 filtres (mode, résultat, jour, échecs seulement) bornent la liste. En tête, la
 dernière série (parties séparées de moins de 30 minutes) : bilan, série de
 victoires ou de défaites en cours, frise, et « Récupérer ces parties », qui

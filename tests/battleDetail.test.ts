@@ -124,7 +124,7 @@ describe("toBattleDetail — contexte et bilan", () => {
     expect(toBattleDetail(manche()).contexte).toEqual({});
   });
 
-  test("calcule mes indicateurs sur la duree et l'equipe", () => {
+  test("calcule les indicateurs de chaque joueur sur la duree et son equipe", () => {
     const detail = toBattleDetail(
       manche({
         end_at: { time: 2, iso8601: "2026-09-11T19:49:28+00:00" },
@@ -132,10 +132,14 @@ describe("toBattleDetail — contexte et bilan", () => {
           membre({ me: true, kill: 6, assist: 2, death: 4, inked: 1000, rank_in_team: 2 }),
           membre({ kill: 10, inked: 3000 }),
         ],
+        their_team_members: [membre({ kill: 5, assist: 0, death: 10, inked: 500 })],
       }),
     );
 
-    expect(detail.bilan).toEqual({
+    expect(detail.nous[1]?.bilan).toMatchObject({ partDEncre: 75, rangDansLEquipe: 1 });
+    // Un adversaire se compare a sa propre equipe.
+    expect(detail.eux[0]?.bilan).toMatchObject({ ratio: 0.5, participation: 100, partDEncre: 100 });
+    expect(detail.nous[0]?.bilan).toEqual({
       ratio: 1.5,
       participation: 50,
       killsParMinute: 1.2,
@@ -147,11 +151,7 @@ describe("toBattleDetail — contexte et bilan", () => {
 
   test("sans mort, sans duree ni elimination d'equipe : rien d'infini", () => {
     const moi = membre({ me: true, kill: 0, assist: 0, death: 0, inked: 0, rank_in_team: null });
-    expect(toBattleDetail(manche({ end_at: null, our_team_members: [moi] })).bilan).toEqual({ ratio: 0 });
-  });
-
-  test("pas de bilan si je ne suis pas dans la manche", () => {
-    expect(toBattleDetail(manche({ our_team_members: [membre()] })).bilan).toBeUndefined();
+    expect(toBattleDetail(manche({ end_at: null, our_team_members: [moi] })).nous[0]?.bilan).toEqual({ ratio: 0 });
   });
 });
 
