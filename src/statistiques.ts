@@ -741,13 +741,34 @@ export function objectifsParSerie(
 /** Ma note de performance moyenne sur un regroupement de parties. */
 export type NoteMoyenne = { cle: string; nom: string; parties: number; note: number };
 
+/** Parties notees au-dessous desquelles une serie n'entre ni dans la courbe de la note, ni dans sa tendance. */
+export const SERIE_NOTEE_MIN = 3;
+
+/** Nombre de series de la moyenne glissante de la note. */
+export const SERIES_DE_LA_TENDANCE = 10;
+
+/** Une serie sur la courbe de la note. */
+export type SerieNotee = {
+  /** ISO. */
+  debut: string;
+  parties: number;
+  victoires: number;
+  defaites: number;
+  note: number;
+  /**
+   * Note moyenne des 10 dernieres series, celle-ci comprise, chacune pesant
+   * son nombre de parties. Absente des neuf premieres.
+   */
+  tendance?: number;
+};
+
 /** Ma note de performance dans le temps ; 1 est la moyenne de l'arme jouee. */
 export type SuiviDeLaNote = {
   /** Sur les parties notees de la periode. */
   parties: number;
   moyenne: number;
-  /** Du plus ancien au plus recent ; `debut` en ISO. */
-  parSerie: { debut: string; parties: number; victoires: number; defaites: number; note: number }[];
+  /** Du plus ancien au plus recent, sans les series trop courtes. */
+  parSerie: SerieNotee[];
   /** Les plus joues d'abord. */
   parArme: NoteMoyenne[];
   parMode: NoteMoyenne[];
@@ -781,17 +802,23 @@ export function suiviDeLaNote(
       .sort((a, b) => b.parties - a.parties || a.nom.localeCompare(b.nom));
   };
 
-  const parSerie = decoupeEnSeries(matchs).flatMap((serie) => {
+  const parSerie = decoupeEnSeries(matchs).flatMap((serie): SerieNotee[] => {
     const notees = serie.filter((match) => notes.has(match));
     const premier = serie[0];
-    if (premier === undefined || notees.length === 0) return [];
-    return {
+    if (premier === undefined || notees.length < SERIE_NOTEE_MIN) return [];
+    return [{
       debut: enIso(debutDe(premier)) ?? "",
       parties: notees.length,
       victoires: notees.filter(victoire).length,
       defaites: notees.filter(defaite).length,
       note: moyenne(notees.map((match) => notes.get(match) as number)),
-    };
+    }];
+  });
+  parSerie.forEach((serie, rang) => {
+    const fenetre = parSerie.slice(Math.max(0, rang + 1 - SERIES_DE_LA_TENDANCE), rang + 1);
+    if (fenetre.length < SERIES_DE_LA_TENDANCE) return;
+    const parties = fenetre.reduce((somme, s) => somme + s.parties, 0);
+    serie.tendance = fenetre.reduce((somme, s) => somme + s.note * s.parties, 0) / parties;
   });
   return {
     parties: notes.size,

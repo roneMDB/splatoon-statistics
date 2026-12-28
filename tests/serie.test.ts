@@ -87,6 +87,18 @@ describe("suiviDeLaNote", () => {
     expect(suivi?.parSerie[1]?.note).toBeLessThan(0.9);
   });
 
+  test("la tendance pese chaque serie par ses parties, a partir de la dixieme ; les series courtes sont omises", () => {
+    // Une serie par jour : dix de 3 parties ordinaires, une mauvaise de 6, et une de 2 parties.
+    const jour = (rang: number, nombre: number, kill: number) =>
+      Array.from({ length: nombre }, (_, i) => match((20 - rang) * 24 * 60 - i * 6, kill, "win"));
+    const parties = [...Array.from({ length: 10 }, (_, r) => jour(r, 3, 6)).flat(), ...jour(10, 6, 1), ...jour(11, 2, 1)];
+    const series = suiviDeLaNote(parties, facteurs)?.parSerie ?? [];
+    expect(series).toHaveLength(11);
+    expect(series.slice(0, 9).every((s) => s.tendance === undefined)).toBe(true);
+    expect(series[9]?.tendance).toBeCloseTo(1);
+    expect(series[10]?.tendance).toBeCloseTo((9 * 3 * 1 + 6 * (series[10]?.note ?? 0)) / 33);
+  });
+
   test("les parties sans mes statistiques ne comptent pas", () => {
     expect(suiviDeLaNote([match(1, 5, "win", { our_team_members: null })], facteurs)).toBeUndefined();
   });

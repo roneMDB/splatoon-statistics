@@ -222,6 +222,16 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
     };
   }
 
+  /** Le suivi de la note seul : la carte choisit sa periode sans recalculer tout l'ecran. */
+  async function note(filtres: Filtres): Promise<SuiviDeLaNote | undefined> {
+    const facteurs = await dependances.facteurs?.();
+    if (facteurs === undefined) return undefined;
+    const sessions = await dependances.sessions();
+    const { depuis, jusqua } = bornesDe(filtres.periode, horloge());
+    const { matchs } = appliqueLesFiltres(dependances.base().matchs(depuis, jusqua), [], filtres, sessions);
+    return suiviDeLaNote(matchs, facteurs);
+  }
+
   /** La derniere serie, comparee aux jours qui la precedent ; `undefined` sans partie recente. */
   async function serie(): Promise<ResumeDeSerie | undefined> {
     const facteurs = await dependances.facteurs?.();
@@ -272,5 +282,5 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
     return club.valeur;
   }
 
-  return { ecran, serie, rotation, duClub };
+  return { ecran, note, serie, rotation, duClub };
 }

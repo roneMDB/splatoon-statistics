@@ -368,6 +368,8 @@ const statistiques = creeLeGestionnaireDeStatistiques({
 
 ipcMain.handle(IPC.statistiques, (_event, filtres: unknown) => statistiques.ecran(lisLesFiltres(filtres)));
 
+ipcMain.handle(IPC.statistiquesNote, (_event, filtres: unknown) => statistiques.note(lisLesFiltres(filtres)));
+
 ipcMain.handle(IPC.statistiquesSerie, () => statistiques.serie());
 
 ipcMain.handle(IPC.statistiquesRotation, () => statistiques.rotation());

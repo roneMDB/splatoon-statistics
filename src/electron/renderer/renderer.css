@@ -2497,6 +2497,19 @@ th.stats__nombre {
   opacity: 0.55;
 }
 
+.stats__note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stats__note-periode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin: 4px 0 10px;
+}
+
 .stats__graphique {
   width: 100%;
   min-width: 0;
@@ -2530,6 +2543,34 @@ th.stats__nombre {
   stroke: var(--accent);
   stroke-width: 2;
   stroke-linejoin: round;
+}
+
+/* La moyenne glissante passe devant : les series ne font plus que le fond. */
+.stats__courbe-tendance {
+  fill: none;
+  stroke: var(--texte);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.stats__courbe--avec-tendance .stats__courbe-trace,
+.stats__courbe--avec-tendance .stats__courbe-point {
+  opacity: 0.45;
+}
+
+.stats__courbe--avec-tendance g:hover .stats__courbe-point {
+  opacity: 1;
+}
+
+.stats__legende-serie {
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.stats__legende-tendance {
+  background: var(--texte);
 }
 
 .stats__courbe-point {

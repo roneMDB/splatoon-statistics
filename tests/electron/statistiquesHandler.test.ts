@@ -9,8 +9,9 @@ import {
   lisLesFiltres,
 } from "../../src/electron/statistiquesHandler.ts";
 import { ouvreLHistorique } from "../../src/historique.ts";
+import { lisLesFacteurs } from "../../src/notePerf.ts";
 import type { SessionSummary } from "../../src/sessionList.ts";
-import type { StatinkBattle, StatinkSalmon } from "../../src/statink/types.ts";
+import type { StatinkBattle, StatinkTeamMember, StatinkSalmon } from "../../src/statink/types.ts";
 
 const MAINTENANT = Date.parse("2026-11-28T17:00:00Z");
 const horaires = JSON.parse(readFileSync(new URL("../fixtures/rotation.json", import.meta.url), "utf8"));
@@ -61,11 +62,12 @@ function cree(comptes: string[] = [], sessions: SessionSummary[] = []) {
     sessions: async () => sessions,
     objectifsParArme: {},
     comptesDuClub: comptes,
+    facteurs: async () => lisLesFacteurs({ facteurs: { Quelconque: { k: 1, a: 1, m: 1, s: 1, e: 1 } } }),
     litLesHoraires,
     litLesDerniers,
     horloge: () => maintenant,
   });
-  return { g, litLesHoraires, litLesDerniers, avance: (ms: number) => (maintenant += ms) };
+  return { g, base, litLesHoraires, litLesDerniers, avance: (ms: number) => (maintenant += ms) };
 }
 
 describe("gestionnaire de statistiques", () => {
@@ -76,6 +78,18 @@ describe("gestionnaire de statistiques", () => {
     expect((await g.ecran({ periode: "30" })).matchsGardes).toBe(2);
     expect(estUnePeriode("30")).toBe(true);
     expect(estUnePeriode("365")).toBe(false);
+  });
+
+  test("la note se lit sur sa propre periode, avec les autres filtres", async () => {
+    const moi = { me: true, name: "x", weapon: null, kill: 5, assist: 1, death: 4, special: 2, inked: 900 } as unknown as StatinkTeamMember;
+    const { g, base } = cree();
+    base.enregistreDeStatink([
+      match("note-recent", 2, { our_team_members: [moi] }),
+      match("note-ancien", 60, { our_team_members: [moi] }),
+    ]);
+    expect((await g.note({ periode: "30" }))?.parties).toBe(1);
+    expect((await g.note({ periode: "tout" }))?.parties).toBe(2);
+    expect(await g.note({ periode: "tout", mode: "inconnu" })).toBeUndefined();
   });
 
   test("deux bornes choisies, ou ce jour depuis minuit", async () => {

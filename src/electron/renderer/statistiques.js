@@ -191,8 +191,9 @@ const SVG = "http://www.w3.org/2000/svg";
 /**
  * Courbe simple d'une serie de valeurs, avec ses points et leur valeur au
  * survol. Une seule echelle ; `bornes` fixe l'axe (0-100 pour un pourcentage).
- * Un point `faible` (petit echantillon) est dessine en creux.
- * @param {{ valeur: number; titre: string; faible?: boolean }[]} points
+ * Un point `faible` (petit echantillon) est dessine en creux. Avec des
+ * `tendance`, une seconde ligne les relie et la premiere s'efface derriere.
+ * @param {{ valeur: number; titre: string; faible?: boolean; tendance?: number | undefined }[]} points
  * @param {{ min: number; max: number; reference?: number; graduations?: number[]; format: (v: number) => string }} axe
  */
 function courbe(points, axe) {
@@ -217,7 +218,7 @@ function fluide(dessine) {
 }
 
 /**
- * @param {{ valeur: number; titre: string; faible?: boolean }[]} points
+ * @param {{ valeur: number; titre: string; faible?: boolean; tendance?: number | undefined }[]} points
  * @param {{ min: number; max: number; reference?: number; graduations?: number[]; format: (v: number) => string }} axe
  * @param {number} largeur en pixels
  */
@@ -262,24 +263,32 @@ function dessineLaCourbe(points, axe, largeur) {
   trace.setAttribute("points", points.map((p, i) => `${x(i)},${y(p.valeur)}`).join(" "));
   trace.setAttribute("class", "stats__courbe-trace");
   svg.append(trace);
+  const tendance = points.flatMap((p, i) => (p.tendance === undefined ? [] : [`${x(i)},${y(p.tendance)}`]));
+  if (tendance.length > 1) svg.classList.add("stats__courbe--avec-tendance");
+  // Serres, les points se toucheraient : ils retrecissent, et leur cible avec eux.
+  const ecart = (largeur - marge.gauche - marge.droite) / Math.max(1, points.length - 1);
   points.forEach((p, i) => {
     // Une cible plus large que le point, pour le survol.
     const groupe = document.createElementNS(SVG, "g");
     const cible = document.createElementNS(SVG, "circle");
     cible.setAttribute("cx", String(x(i)));
     cible.setAttribute("cy", String(y(p.valeur)));
-    cible.setAttribute("r", "10");
+    cible.setAttribute("r", String(Math.max(4, Math.min(10, ecart / 2))));
     cible.setAttribute("class", "stats__courbe-cible");
     const point = document.createElementNS(SVG, "circle");
     point.setAttribute("cx", String(x(i)));
     point.setAttribute("cy", String(y(p.valeur)));
-    point.setAttribute("r", "4");
+    point.setAttribute("r", ecart < 10 ? "2.5" : "4");
     point.setAttribute("class", `stats__courbe-point${p.faible ? " stats__courbe-point--faible" : ""}`);
     const titre = document.createElementNS(SVG, "title");
     titre.textContent = p.titre;
     groupe.append(cible, point, titre);
     svg.append(groupe);
   });
+  if (tendance.length > 1) {
+    // Par-dessus les points, mais sans leur prendre le survol.
+    svg.append(svgEl("polyline", { points: tendance.join(" "), class: "stats__courbe-tendance" }));
+  }
   return svg;
 }
 
@@ -627,37 +636,161 @@ function carteSeries(ecran) {
   return c;
 }
 
+/** @typedef {import("../../statistiques.ts").SuiviDeLaNote} SuiviDeLaNote */
+
+/** Periode propre a la carte de la note ; `undefined` : celle des filtres. */
+/** @type {Filtres["periode"] | undefined} */
+let periodeDeLaNote;
+
+/** Les dates saisies sur la carte, gardees quand l'ecran se recalcule. */
+const datesDeLaNote = { du: "", au: "" };
+
 /**
  * Ma note de performance (methode de Splatelo) : serie apres serie, puis par
- * arme et par mode.
+ * arme et par mode, sur sa propre periode si on en choisit une.
  * @param {Ecran} ecran
  */
 function carteNote(ecran) {
-  const { note } = ecran;
   const c = carte(
     "Note de performance",
     "Ce que tu as fait, comparé à ce qu'on attend de ton arme : 1 est sa moyenne. Méthode et facteurs de Splatelo, recalculés avec les critères du moment.",
     "stats__carte--large",
   );
-  if (note === undefined) {
-    c.append(el("p", "stats__vide", "Aucune partie notée : pas de partie sur la période, ou critères de Splatelo pas encore lus (onglet Armes)."));
-    return c;
+  const corps = el("div", "stats__note");
+
+  const choix = el("select");
+  choix.setAttribute("aria-label", "Période de la note");
+  const commeLesFiltres = el("option", "", `Comme les filtres (${libelleDeLaPeriode()})`);
+  commeLesFiltres.value = "";
+  // Les memes periodes que les filtres, dates comprises.
+  choix.append(commeLesFiltres, ...[...elements.statsPeriode.options].map((option) => {
+    const copie = el("option", "", option.text);
+    copie.value = option.value;
+    return copie;
+  }));
+  choix.value = periodeDeLaNote === undefined ? "" : typeof periodeDeLaNote === "string" ? periodeDeLaNote : "dates";
+
+  const dates = el("div", "stats__dates");
+  dates.hidden = choix.value !== "dates";
+  const [du, au] = /** @type {const} */ (["du", "au"]).map((borne) => {
+    const champ = el("input");
+    champ.type = "datetime-local";
+    champ.value = datesDeLaNote[borne];
+    champ.title = borne === "du" ? "Du" : "Au (laisser vide : jusqu'à maintenant)";
+    champ.setAttribute("aria-label", borne === "du" ? "Note : du" : "Note : au");
+    champ.addEventListener("change", () => {
+      datesDeLaNote[borne] = champ.value;
+      surLesDatesDeLaNote();
+    });
+    return champ;
+  });
+  dates.append(/** @type {Node} */ (du), el("span", "", "→"), /** @type {Node} */ (au));
+
+  // Seule la derniere periode demandee s'affiche, quel que soit l'ordre des reponses.
+  let demande = 0;
+  const relis = () => {
+    demande += 1;
+    const laMienne = demande;
+    if (periodeDeLaNote === undefined) {
+      corps.replaceChildren(...suiviEnClair(ecran.note));
+      return;
+    }
+    void api
+      .statistiquesNote({ ...ecran.filtres, periode: periodeDeLaNote })
+      .then((note) => {
+        if (laMienne === demande) corps.replaceChildren(...suiviEnClair(note));
+      })
+      .catch((erreur) => {
+        if (laMienne === demande) corps.replaceChildren(el("p", "stats__erreur", messageDe(erreur)));
+      });
+  };
+  const surLesDatesDeLaNote = () => {
+    const bornes = bornesSaisies(datesDeLaNote.du, datesDeLaNote.au);
+    if (bornes === undefined) return;
+    if (bornes.au <= bornes.du) {
+      demande += 1;
+      corps.replaceChildren(el("p", "stats__erreur", "La fin doit venir après le début."));
+      return;
+    }
+    periodeDeLaNote = bornes;
+    relis();
+  };
+  choix.addEventListener("change", () => {
+    dates.hidden = choix.value !== "dates";
+    if (choix.value === "dates") {
+      du?.focus();
+      surLesDatesDeLaNote();
+      return;
+    }
+    periodeDeLaNote = choix.value === "" ? undefined : /** @type {Filtres["periode"]} */ (choix.value);
+    relis();
+  });
+
+  const barre = el("div", "stats__note-periode");
+  const etiquette = el("label", "stats__filtre");
+  etiquette.append(el("span", "", "Période"), choix);
+  barre.append(etiquette, dates);
+  c.append(barre, corps);
+  relis();
+  return c;
+}
+
+/**
+ * La legende de la courbe, ou pourquoi la moyenne glissante manque.
+ * @param {boolean} avecTendance
+ */
+function legendeDeLaNote(avecTendance) {
+  if (!avecTendance) {
+    return el("p", "stats__aide", "La moyenne glissante sur 10 séries apparaît à partir de 11 séries : choisis une période plus longue.");
   }
-  const series = note.parSerie.filter((s) => s.parties >= 3).slice(-30);
-  c.append(tuiles([["note moyenne", enNote(note.moyenne), `${fr(note.parties)} ${note.parties > 1 ? "parties notées" : "partie notée"}`]]));
-  if (series.length < 2) {
-    c.append(el("p", "stats__vide", "Il faut au moins deux séries de 3 parties pour tracer la courbe."));
+  const legende = el("p", "stats__legende");
+  for (const [classe, texte] of /** @type {const} */ ([
+    ["stats__legende-serie", "chaque série"],
+    ["stats__legende-tendance", "moyenne glissante sur 10 séries"],
+  ])) {
+    const item = el("span", "stats__legende-item");
+    item.append(el("span", `stats__legende-pastille ${classe}`), texte);
+    legende.append(item);
+  }
+  return legende;
+}
+
+/**
+ * Le suivi de la note : moyenne, courbe, puis par arme et par mode.
+ * @param {SuiviDeLaNote | undefined} note
+ * @returns {HTMLElement[]}
+ */
+function suiviEnClair(note) {
+  if (note === undefined) {
+    return [el("p", "stats__vide", "Aucune partie notée : pas de partie sur la période, ou critères de Splatelo pas encore lus (onglet Armes).")];
+  }
+  /** @type {HTMLElement[]} */
+  const morceaux = [
+    tuiles([["note moyenne", enNote(note.moyenne), `${fr(note.parties)} ${note.parties > 1 ? "parties notées" : "partie notée"}`]]),
+  ];
+  const series = note.parSerie;
+  const [premiere, derniere] = [series[0], series.at(-1)];
+  if (premiere === undefined || derniere === undefined || series.length < 2) {
+    morceaux.push(el("p", "stats__vide", "Il faut au moins deux séries de 3 parties pour tracer la courbe."));
   } else {
     const notes = series.map((s) => s.note);
     // Au quart pres, 1 toujours visible.
     const min = Math.min(0.75, Math.floor(Math.min(...notes) * 4) / 4);
     const max = Math.max(1.25, Math.ceil(Math.max(...notes) * 4) / 4);
-    c.append(el("p", "stats__sous-titre", "Série après série (3 parties au moins, les 30 dernières)"));
-    c.append(
+    const jour = (/** @type {string} */ iso) =>
+      new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+    morceaux.push(
+      el(
+        "p",
+        "stats__sous-titre",
+        `Série après série : ${series.length} séries de 3 parties au moins, du ${jour(premiere.debut)} au ${jour(derniere.debut)}`,
+      ),
+      legendeDeLaNote(series.filter((s) => s.tendance !== undefined).length > 1),
       courbe(
         series.map((s) => ({
           valeur: s.note,
-          titre: `${dateCourte(s.debut)} ${heureCourte(s.debut)} · note ${enNote(s.note)} · ${s.parties} parties · ${s.victoires} V / ${s.defaites} D`,
+          tendance: s.tendance,
+          titre: `${jour(s.debut)} ${heureCourte(s.debut)} · note ${enNote(s.note)} · ${s.parties} parties · ${s.victoires} V / ${s.defaites} D${s.tendance === undefined ? "" : ` · moyenne des 10 dernières séries ${enNote(s.tendance)}`}`,
         })),
         { min, max, reference: 1, graduations: [min, 1, max], format: enNote },
       ),
@@ -683,8 +816,8 @@ function carteNote(ecran) {
     );
     colonnes.append(bloc);
   }
-  c.append(colonnes);
-  return c;
+  morceaux.push(colonnes);
+  return morceaux;
 }
 
 /** @param {Ecran} ecran */
@@ -1355,18 +1488,26 @@ elements.statsPeriode.addEventListener("change", () => {
   charge();
 });
 
-// Entre deux dates : il faut le debut ; sans fin, jusqu'a maintenant.
-function surLesDates() {
-  const du = Date.parse(elements.statsDu.value);
-  if (Number.isNaN(du)) return;
-  const auSaisi = Date.parse(elements.statsAu.value);
+/**
+ * Entre deux dates : il faut le debut ; sans fin, jusqu'a maintenant.
+ * @param {string} debut @param {string} fin
+ */
+function bornesSaisies(debut, fin) {
+  const du = Date.parse(debut);
+  if (Number.isNaN(du)) return undefined;
+  const auSaisi = Date.parse(fin);
   // La minute de fin est comprise.
-  const au = Number.isNaN(auSaisi) ? Date.now() + 60_000 : auSaisi + 60_000;
-  if (au <= du) {
+  return { du, au: Number.isNaN(auSaisi) ? Date.now() + 60_000 : auSaisi + 60_000 };
+}
+
+function surLesDates() {
+  const bornes = bornesSaisies(elements.statsDu.value, elements.statsAu.value);
+  if (bornes === undefined) return;
+  if (bornes.au <= bornes.du) {
     elements.statsEtat.textContent = "La fin doit venir après le début.";
     return;
   }
-  filtres = { ...filtres, periode: { du, au } };
+  filtres = { ...filtres, periode: bornes };
   marqueLesFiltres();
   charge();
 }

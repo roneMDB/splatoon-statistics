@@ -106,7 +106,8 @@ remplit de nouveau à la relecture suivante. La sauvegarde en garde une copie
 ### Statistiques
 
 L'onglet **Statistiques** calcule tout sur l'historique, sans réseau. La carte
-**Note de performance** suit la note série après série, par arme et par mode. Le bouton
+**Note de performance** suit la note série après série, avec sa moyenne glissante sur 10 séries, par arme et par mode, sur la période des filtres ou
+sur la sienne, choisie sur la carte (tout l'historique compris). Le bouton
 **Filtres** déplie les critères, résumés à côté de lui : la période (ce jour
 depuis minuit, 7, 30, 90 jours, tout, ou entre deux dates et heures ; sans heure
 de fin, jusqu'à maintenant), le type de partie (un lobby — classique, anarchie,
