@@ -101,6 +101,8 @@ export const IPC = {
   statistiques: "statistiques:ecran",
   /** La rotation en cours et suivante, avec mon bilan sur chaque stage. */
   statistiquesRotation: "statistiques:rotation",
+  /** Derniere serie comparee aux habitudes, et alerte de fatigue. */
+  statistiquesSerie: "statistiques:serie",
   /** Les comptes du club sur leurs derniers matchs. */
   statistiquesClub: "statistiques:club",
   /** Envoie le compte rendu et la derniere planche sur le webhook Discord. */
@@ -311,6 +313,7 @@ export type SplatoonApi = {
   statistiques: (
     filtres: import("./statistiquesHandler.ts").Filtres,
   ) => Promise<import("./statistiquesHandler.ts").EcranDesStatistiques>;
+  statistiquesSerie: () => Promise<import("../serie.ts").ResumeDeSerie | undefined>;
   statistiquesRotation: () => Promise<import("../rotation.ts").CreneauDeRotation[]>;
   statistiquesClub: (force?: boolean) => Promise<import("./statistiquesHandler.ts").CompteDuClub[]>;
   /** Rend le nombre de messages postes. */
@@ -336,7 +339,7 @@ export type SplatoonApi = {
   ) => () => void;
   /** Listes fermees, pour que la fenetre ne duplique pas les valeurs du noyau. */
   choices: () => Promise<{
-    lobbies: readonly string[];
+    lobbies: readonly { cle: string; libelle: string }[];
     sessionTypes: readonly SessionType[];
     /** Types qui appellent equipes, objectif et ressenti a la recuperation. */
     typesAvecEquipes: readonly SessionType[];

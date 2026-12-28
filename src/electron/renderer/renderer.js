@@ -92,7 +92,7 @@ async function chargeLesChoix() {
 
   elements.lobby.append(new Option("— tous —", ""));
   for (const lobby of choix.lobbies) {
-    elements.lobby.append(new Option(lobby, lobby));
+    elements.lobby.append(new Option(lobby.libelle, lobby.cle));
   }
   elements.lobby.value = "private";
 

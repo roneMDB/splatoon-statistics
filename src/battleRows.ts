@@ -11,6 +11,7 @@
  * « Expédition Risquée » et « Supermarché Cétacé ».
  */
 
+import { lisLeScore, type ScoreDeManche } from "./battleDetail.ts";
 import { libelleDuMode, libelleDuResultat, libelleDuStage } from "./libelles.fr.ts";
 import type { StatinkBattle } from "./statink/types.ts";
 
@@ -44,7 +45,26 @@ export type BattleRow = {
   result?: string;
   /** Resultat en francais, celui que la fenetre montre. */
   resultLabel?: string;
+  score?: ScoreDeManche;
+  /** Present quand la manche s'est finie par KO. */
+  ko?: true;
+  /** Mes chiffres sur la manche. */
+  chiffres?: { kill: number; assist: number; death: number; special: number };
 };
+
+/** Mes chiffres, donnes a la racine du match. */
+function mesChiffres(battle: StatinkBattle): Pick<BattleRow, "chiffres"> {
+  const { kill, assist, death, special } = battle as Record<string, unknown>;
+  if (typeof kill !== "number" || typeof death !== "number") return {};
+  const ouZero = (valeur: unknown) => (typeof valeur === "number" ? valeur : 0);
+  return { chiffres: { kill, assist: ouZero(assist), death, special: ouZero(special) } };
+}
+
+/** Le score, s'il est connu. */
+function scoreDe(battle: StatinkBattle): Pick<BattleRow, "score"> {
+  const score = lisLeScore(battle);
+  return score === undefined ? {} : { score };
+}
 
 /**
  * Aplatit des matchs bruts stat.ink en lignes affichables, dans l'ordre recu.
@@ -70,5 +90,8 @@ export function toBattleRows(battles: StatinkBattle[]): BattleRow[] {
     ...(battle.result != null
       ? { result: battle.result, resultLabel: libelleDuResultat(battle.result) }
       : {}),
+    ...scoreDe(battle),
+    ...(battle.knockout === true ? { ko: true as const } : {}),
+    ...mesChiffres(battle),
   }));
 }

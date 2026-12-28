@@ -1413,6 +1413,7 @@ button:disabled {
 /* --- Manches --- */
 
 .matchs {
+  container: matchs / inline-size;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1442,7 +1443,7 @@ button:disabled {
  */
 .match {
   display: grid;
-  grid-template-columns: 24px 3.8em minmax(11em, auto) 1fr 6.5em;
+  grid-template-columns: 24px 3.8em minmax(11em, auto) minmax(0, 1fr) 8.5em 6em 6em;
   align-items: center;
   gap: 10px;
   padding: 5px 12px;
@@ -1469,6 +1470,12 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+.match__chiffres,
+.match__score {
+  white-space: nowrap;
+  text-align: right;
+}
+
 .match__resultat {
   white-space: nowrap;
   font-family: var(--titre);
@@ -1479,7 +1486,7 @@ button:disabled {
 
 /* Apercu : une case a cocher en tete, et la partie decochee s'efface. */
 .match--selectionnable {
-  grid-template-columns: 18px 24px 3.8em minmax(11em, auto) 1fr 6.5em;
+  grid-template-columns: 18px 24px 3.8em minmax(11em, auto) minmax(0, 1fr) 8.5em 6em 6em;
   cursor: pointer;
 }
 
@@ -1498,6 +1505,27 @@ button:disabled {
 .match--exclue .match__texte,
 .match--exclue .match__resultat {
   text-decoration: line-through;
+}
+
+/* A l'etroit, deux rangs : le stage sous le mode, le score sous les chiffres. */
+@container matchs (max-width: 800px) {
+  .match {
+    grid-template: "picto heure mode chiffres resultat" "picto heure stage score resultat" / 24px 3.8em minmax(0, 1fr) auto 6em;
+    row-gap: 0;
+  }
+
+  .match--selectionnable {
+    grid-template: "garder picto heure mode chiffres resultat" "garder picto heure stage score resultat" / 18px 24px 3.8em minmax(0, 1fr) auto 6em;
+  }
+
+  .match__garder { grid-area: garder; }
+  .match__picto { grid-area: picto; }
+  .match__heure { grid-area: heure; }
+  .match__mode { grid-area: mode; }
+  .match__stage { grid-area: stage; }
+  .match__chiffres { grid-area: chiffres; }
+  .match__score { grid-area: score; }
+  .match__resultat { grid-area: resultat; }
 }
 
 .match--ouvrable {
@@ -2029,6 +2057,38 @@ h3.apercu__titre {
   border-radius: 0 10px 10px 0;
 }
 
+/* La serie finie : une ligne, qui se deplie sur son resume. */
+.serie {
+  margin: 8px 0;
+  padding: 8px 12px;
+  background: var(--fond-panneau);
+  border: 2px solid var(--trait);
+  border-radius: 12px;
+}
+
+.serie summary {
+  cursor: pointer;
+}
+
+.serie__corps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.serie__corps p {
+  margin: 0;
+}
+
+.serie__corps .stats__tuiles {
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+}
+
+.serie__partie {
+  font-size: 13px;
+}
+
 /* ---- Statistiques ---- */
 
 .stats__barre {
@@ -2299,8 +2359,8 @@ h3.apercu__titre {
 }
 
 .stats__table td:first-child {
-  /* Un nom long passe a la ligne plutot que de pousser la table hors de sa carte. */
-  overflow-wrap: anywhere;
+  /* Un nom long passe a la ligne entre deux mots, jamais lettre par lettre : trop a l'etroit, la table defile. */
+  overflow-wrap: break-word;
 }
 
 /* Une grille trop large pour sa carte defile, au lieu de deborder. */
@@ -2631,4 +2691,9 @@ th.stats__nombre {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 12px;
+}
+
+/* Tables a sept colonnes : l'une sous l'autre des qu'elles seraient a l'etroit. */
+.stats__colonnes--larges {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
 }

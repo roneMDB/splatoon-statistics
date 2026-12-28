@@ -8,6 +8,19 @@ import { etat } from "./etat.js";
 /** @typedef {import("../../battleRows.ts").BattleRow} BattleRow */
 
 /**
+ * ` 100-38 KO`, ou vide sans score.
+ * @param {BattleRow} row
+ */
+function texteDuScore({ score, ko }) {
+  const points = score === undefined ? "" : `${score.nous}-${score.eux}${score.unite === "%" ? " %" : ""}`;
+  return [points, ko ? "KO" : ""].filter((morceau) => morceau !== "").join(" ");
+}
+
+/** @param {BattleRow} row */
+const texteDesChiffres = ({ chiffres }) =>
+  chiffres === undefined ? "" : `${chiffres.kill}/${chiffres.assist}/${chiffres.death} · ${chiffres.special} spé`;
+
+/**
  * Tableau des matchs, partage par l'apercu et la fiche.
  *
  * `ouvre` n'est donne que par la fiche : l'apercu d'une recuperation n'a pas
@@ -69,15 +82,18 @@ export function construisLesMatchs(rows, ouvre, selection) {
     const uri = row.ruleKey === undefined ? undefined : etat.pictosDeRegle[row.ruleKey];
     if (uri !== undefined) picto.style.backgroundImage = `url("${uri}")`;
     ligne.append(picto);
-    for (const [valeur, classe] of /** @type {[string, string][]} */ ([
-      [heure, ""],
-      [row.rule ?? "—", "match__texte"],
-      [row.stage ?? "—", "match__texte"],
+    for (const [valeur, classe, aide] of /** @type {[string, string, string?][]} */ ([
+      [heure, "match__heure"],
+      [row.rule ?? "—", "match__texte match__mode"],
+      [row.stage ?? "—", "match__texte match__stage"],
+      [texteDesChiffres(row), "match__chiffres", "Éliminations/assistances/morts, et spéciaux"],
+      [texteDuScore(row), "match__score"],
       [row.resultLabel ?? "—", "match__resultat"],
     ])) {
       const cellule = document.createElement("span");
       if (classe) cellule.className = classe;
       cellule.textContent = valeur;
+      if (aide && valeur !== "") cellule.title = aide;
       ligne.append(cellule);
     }
     return ligne;

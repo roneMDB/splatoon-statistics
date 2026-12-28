@@ -305,7 +305,7 @@
               </div>
               <label class="section">
                 <input type="checkbox" id="reglage-notifications" />
-                Notifications : partie envoyée (fenêtre en arrière-plan), envoi raté, série terminée, veille arrêtée
+                Notifications : partie envoyée (fenêtre en arrière-plan), envoi raté, série terminée, alerte de fatigue, veille arrêtée
               </label>
             </fieldset>
 
@@ -409,9 +409,15 @@
             <!-- La serie d'un coup d'oeil, dans l'ordre ou elle a ete jouee. -->
             <ol class="envois__frise" id="envois-frise" aria-hidden="true"></ol>
             <button type="button" class="bouton--discret envois__recuperer" id="bouton-envois-recuperer" hidden></button>
+            <p class="envois__fin-de-serie" id="serie-fatigue" role="status" hidden></p>
             <p class="envois__fin-de-serie" id="envois-fin-de-serie" role="status" hidden>
               Série terminée : 30 minutes sans partie. Récupérez-la pour en faire le compte rendu.
             </p>
+            <!-- La serie finie, comparee aux 30 jours d'avant (voir serie.js). -->
+            <details class="serie" id="serie-resume" hidden>
+              <summary id="serie-resume-titre"></summary>
+              <div class="serie__corps" id="serie-resume-corps"></div>
+            </details>
             <!-- Filtrent la liste ; la serie au-dessus reste entiere. -->
             <div class="envois__filtres" role="group" aria-label="Filtrer les parties">
               <select id="envois-filtre-mode" aria-label="Mode">

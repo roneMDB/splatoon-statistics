@@ -57,6 +57,13 @@ describe("toBattleRows", () => {
     expect(toBattleRows([complet, second]).map((row) => row.uuid)).toEqual(["a", "b"]);
   });
 
+  test("ajoute le score, le KO et mes chiffres quand stat.ink les donne", () => {
+    const [row] = toBattleRows([
+      { ...complet, our_team_count: 100, their_team_count: 38, knockout: true, kill: 7, assist: 2, death: 4, special: 3 } as typeof complet,
+    ]);
+    expect(row).toMatchObject({ score: { nous: 100, eux: 38, unite: "pts" }, ko: true, chiffres: { kill: 7, assist: 2, death: 4, special: 3 } });
+  });
+
   test("omet les champs absents plutot que d'inventer une valeur", () => {
     const nu = { uuid: "vide" } as unknown as StatinkBattle;
 

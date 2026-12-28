@@ -20,6 +20,7 @@
 import { api, bandeau, cacheLesBandeaux, elements, messageDe } from "./elements.js";
 import { montreLaVue } from "./etat.js";
 import { montreLOnglet, signaleUneNouvellePartie } from "./onglets.js";
+import { rafraichisLaSerie } from "./serie.js";
 import { afficheLaManche, texteDeLaDuree, texteDuScore } from "./manche.js";
 import { formateLHeure } from "./matchs.js";
 import { versChampDate } from "./recuperation.js";
@@ -843,6 +844,7 @@ function afficheLHistorique(etat) {
   const resume = JSON.stringify([parties, serie]);
   if (resume === resumeAffiche) return;
   resumeAffiche = resume;
+  rafraichisLaSerie();
   afficheLeResume(serie);
 
   // Nombre de parties par jour, pour les en-tetes.
@@ -1002,6 +1004,7 @@ elements.boutonEnvoisFiltreEfface.addEventListener("click", () => {
 api.onSerieTerminee(() => {
   montreLOnglet("envois");
   elements.envoisFinDeSerie.hidden = false;
+  rafraichisLaSerie(true);
 });
 
 elements.boutonEnvoisRelire.addEventListener("click", () => {
@@ -1021,7 +1024,11 @@ void api
   .finally(relisLHistorique);
 // Au retour sur la fenetre : le cron a pu envoyer des matchs entre-temps. Le
 // processus principal espace ces relectures (5 minutes au moins).
-window.addEventListener("focus", () => void api.historiqueSynchronise().catch(() => {}));
+window.addEventListener("focus", () => {
+  void api.historiqueSynchronise().catch(() => {});
+  // Une serie se finit aussi sans rien de nouveau : 30 minutes ont pu passer.
+  rafraichisLaSerie();
+});
 
 /**
  * Remplit le formulaire avec la fenetre de la derniere serie : du debut de sa

@@ -64,13 +64,14 @@ import { MOTIF_SCOTCH } from "../report/texture.ts";
 import { creeLaSauvegarde, destinationDeSauvegarde } from "../sauvegarde.ts";
 import { creeLaVeille } from "./veilleHandler.ts";
 import { creeLeGestionnaireDHistorique } from "./historiqueHandler.ts";
+import type { StatinkBattle } from "../statink/types.ts";
 import { ouvreLHistorique, PAUSE_ENTRE_SERIES_MS, type FiltreDeLHistorique } from "../historique.ts";
 import { creeLeGestionnaireDeStatistiques, lisLesFiltres } from "./statistiquesHandler.ts";
 import { creeLesAutomatismes } from "./automatismes.ts";
 import { litLesHoraires } from "../rotation.ts";
 import { enCsv } from "../exportCsv.ts";
 import { envoieSurDiscord } from "../discord.ts";
-import { cleDuStageSplatnet, libelleDuMode, libelleDuResultat, libelleDuStage } from "../libelles.fr.ts";
+import { cleDuStageSplatnet, libelleDuLobby, libelleDuMode, libelleDuResultat, libelleDuStage } from "../libelles.fr.ts";
 import { creeLesFacteurs } from "./facteursHandler.ts";
 import { creeLEmulateur } from "./emulateurHandler.ts";
 import { demarreObsSiBesoin, messageObs } from "./obsHandler.ts";
@@ -209,7 +210,7 @@ ipcMain.handle(IPC.habillage, async () => ({
 }));
 
 ipcMain.handle(IPC.choices, () => ({
-  lobbies: KNOWN_LOBBIES,
+  lobbies: KNOWN_LOBBIES.map((cle) => ({ cle, libelle: libelleDuLobby(cle) })),
   sessionTypes: SESSION_TYPES,
   typesAvecEquipes: TYPES_AVEC_EQUIPES,
   defaultUser: DEFAULT_USER,
@@ -307,6 +308,7 @@ const historique = creeLeGestionnaireDHistorique({
   litUnePage: (utilisateur, page) => fetchBattlePage({ user: utilisateur, page }),
   litLesJobs: (utilisateur) => fetchSalmon(utilisateur),
   litLeMatch: (id) => fetchBattle(id),
+  onMatchRecu: (match) => void surveilleLaFatigue(match),
   onChange: () => {
     sauvegarde.demande();
     for (const fenetre of BrowserWindow.getAllWindows()) {
@@ -359,11 +361,14 @@ const statistiques = creeLeGestionnaireDeStatistiques({
   sessions: async () => (await listSessions()).sessions,
   objectifsParArme: REGLAGES.objectifsParArme,
   comptesDuClub: REGLAGES.club.comptes,
+  facteurs: () => facteursDesArmes.lis(),
   litLesHoraires: () => litLesHoraires(),
   litLesDerniers: (compte) => fetchBattlePage({ user: compte, page: 1 }),
 });
 
 ipcMain.handle(IPC.statistiques, (_event, filtres: unknown) => statistiques.ecran(lisLesFiltres(filtres)));
+
+ipcMain.handle(IPC.statistiquesSerie, () => statistiques.serie());
 
 ipcMain.handle(IPC.statistiquesRotation, () => statistiques.rotation());
 
@@ -741,6 +746,50 @@ function previensDeLaPartie(partie: PartieDuPilote): void {
   notifie(resultat, quoi === "" ? "Envoyée sur stat.ink" : `${quoi} — envoyée sur stat.ink`);
 }
 
+/** Deux decimales, a la francaise. */
+const enNote = (note: number) => note.toFixed(2).replace(".", ",");
+
+/** Debut de la derniere serie qui a declenche l'alerte de fatigue : une seule notification par serie. */
+let serieAlertee: string | undefined;
+
+/**
+ * Apres chaque match de la veille, regarde si la serie en cours tourne mal
+ * (voir `src/serie.ts`). Le rattrapage d'une veille relancee signale aussi
+ * d'anciens matchs : ils sont ecartes sans rien calculer.
+ */
+async function surveilleLaFatigue(match: StatinkBattle): Promise<void> {
+  const fin = match.end_at?.time ?? match.start_at?.time;
+  if (fin === undefined || Date.now() - fin * 1000 > PAUSE_ENTRE_SERIES_MS) return;
+  try {
+    const serie = await statistiques.serie();
+    if (serie?.fatigue === undefined || serie.debut === serieAlertee) return;
+    serieAlertee = serie.debut;
+    const { parties, victoires, defaites, note, noteHabituelle } = serie.fatigue;
+    notifie(
+      "Une pause ?",
+      `${parties} dernières parties : ${victoires} V / ${defaites} D, note ${enNote(note)} (${enNote(noteHabituelle)} d'habitude).`,
+    );
+  } catch (erreur) {
+    console.error(`Fatigue non evaluee : ${String(erreur)}`);
+  }
+}
+
+/** Ce que la notification de fin de serie dit : le bilan, et la note si la serie compte des matchs. */
+async function texteDeFinDeSerie(): Promise<string> {
+  const { serie } = historique.liste(1);
+  const victoires = serie.filter((partie) => partie.resultat === "Victory").length;
+  const defaites = serie.filter((partie) => partie.resultat === "Defeat").length;
+  const resume = await statistiques.serie().catch(() => undefined);
+  // Une serie de Salmon Run seule n'a pas de note : la derniere notee est une autre.
+  const laMeme = resume !== undefined && serie.some((p) => p.debut !== undefined && Date.parse(p.debut) === Date.parse(resume.debut));
+  const habitude = resume?.habitude?.note;
+  const note =
+    laMeme && resume.note !== undefined
+      ? `, note ${enNote(resume.note)}${habitude === undefined ? "" : ` (${enNote(habitude)} d'habitude)`}`
+      : "";
+  return `${serie.length} parties, ${victoires} V / ${defaites} D${note}. Cliquez pour en voir le résumé.`;
+}
+
 /** Previent la fenetre que la serie est finie : elle propose le compte rendu. */
 function annonceLaFinDeSerie(): void {
   for (const fenetre of BrowserWindow.getAllWindows()) {
@@ -765,14 +814,9 @@ const automatismes = creeLesAutomatismes({
     void veille.arrete();
   },
   onFinDeSerie: () => {
-    const { serie } = historique.liste(1);
-    const victoires = serie.filter((partie) => partie.resultat === "Victory").length;
-    const defaites = serie.filter((partie) => partie.resultat === "Defeat").length;
-    notifie(
-      "Série terminée",
-      `${serie.length} parties, ${victoires} V / ${defaites} D. Cliquez pour en faire le compte rendu.`,
-      annonceLaFinDeSerie,
-    );
+    void texteDeFinDeSerie()
+      .then((texte) => notifie("Série terminée", texte, annonceLaFinDeSerie))
+      .catch((erreur) => console.error(`Fin de serie non annoncee : ${String(erreur)}`));
     annonceLaFinDeSerie();
   },
   onArretAutomatique: () =>

@@ -41,7 +41,14 @@ export const etat = {
   couleursDeRegle: /** @type {Record<string, { vive: string; matte: string }>} */ ({}),
 };
 
-const TITRE_RECUPERATION = elements.titreRecuperation.textContent;
+/** Titre de chaque vue. Dans la vue principale, les onglets en tiennent lieu. */
+const TITRES = /** @type {const} */ ({
+  formulaire: "Nouvelle récupération",
+  apercu: "Nouvelle récupération",
+  fiche: "Fiche de session",
+  manche: "Détail de la manche",
+  reglages: "Réglages",
+});
 
 /**
  * Une seule vue visible a la fois dans la colonne de droite.
@@ -54,7 +61,6 @@ export function montreLaVue(nom) {
   elements.vueFiche.hidden = nom !== "fiche";
   elements.vueManche.hidden = nom !== "manche";
   elements.vueReglages.hidden = nom !== "reglages";
-  elements.titreRecuperation.textContent = nom === "reglages" ? "Réglages" : TITRE_RECUPERATION;
-  // Dans la vue principale, les onglets tiennent lieu de titre.
+  elements.titreRecuperation.textContent = TITRES[nom];
   elements.titreRecuperation.hidden = nom === "formulaire";
 }

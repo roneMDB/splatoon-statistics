@@ -49,7 +49,7 @@ let clubLu;
  * @param {string} [texte]
  * @returns {HTMLElementTagNameMap[K]}
  */
-function el(balise, classe, texte) {
+export function el(balise, classe, texte) {
   const element = document.createElement(balise);
   if (classe) element.className = classe;
   if (texte !== undefined) element.textContent = texte;
@@ -57,10 +57,13 @@ function el(balise, classe, texte) {
 }
 
 /** @param {number} nombre */
-const fr = (nombre) => nombre.toLocaleString("fr-FR");
+export const fr = (nombre) => nombre.toLocaleString("fr-FR");
 
 /** @param {number} partie @param {number} total */
-const pct = (partie, total) => (total === 0 ? "—" : `${Math.round((partie / total) * 100)} %`);
+export const pct = (partie, total) => (total === 0 ? "—" : `${Math.round((partie / total) * 100)} %`);
+
+/** Une note de performance, a deux decimales. @param {number} note */
+export const enNote = (note) => note.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** @param {{ victoires: number; defaites: number }} g */
 const taux = (g) => (g.victoires + g.defaites === 0 ? undefined : g.victoires / (g.victoires + g.defaites));
@@ -141,14 +144,14 @@ function table(entetes, lignes, options = {}) {
 }
 
 /** @param {Moyennes} m */
-const kam = (m) => `${fr(m.kill)}/${fr(m.assist)}/${fr(m.death)}`;
+export const kam = (m) => `${fr(m.kill)}/${fr(m.assist)}/${fr(m.death)}`;
 
 /**
  * Table d'un regroupement (mode, stage, arme, lobby), les plus joues d'abord.
  * @param {Groupe[]} groupes
  * @param {number} [max]
  */
-function tableDeGroupes(groupes, max = 12) {
+export function tableDeGroupes(groupes, max = 12) {
   return table(
     ["", "", "V-D", "%", "K/A/M", "Spé", "Spé/min"],
     groupes.slice(0, max).map((g) => {
@@ -172,7 +175,7 @@ function tableDeGroupes(groupes, max = 12) {
  * Tuiles de chiffres cles.
  * @param {[string, string, string?][]} tuiles libelle, valeur, precision
  */
-function tuiles(tuiles) {
+export function tuiles(tuiles) {
   const rangee = el("div", "stats__tuiles");
   for (const [libelle, valeur, precision] of tuiles) {
     const tuile = el("div", "stats__tuile");
@@ -621,6 +624,66 @@ function carteSeries(ecran) {
       { min: 0, max: Math.max(1, Math.ceil(Math.max(...morts))), format: (v) => fr(Math.round(v * 10) / 10) },
     ),
   );
+  return c;
+}
+
+/**
+ * Ma note de performance (methode de Splatelo) : serie apres serie, puis par
+ * arme et par mode.
+ * @param {Ecran} ecran
+ */
+function carteNote(ecran) {
+  const { note } = ecran;
+  const c = carte(
+    "Note de performance",
+    "Ce que tu as fait, comparé à ce qu'on attend de ton arme : 1 est sa moyenne. Méthode et facteurs de Splatelo, recalculés avec les critères du moment.",
+    "stats__carte--large",
+  );
+  if (note === undefined) {
+    c.append(el("p", "stats__vide", "Aucune partie notée : pas de partie sur la période, ou critères de Splatelo pas encore lus (onglet Armes)."));
+    return c;
+  }
+  const series = note.parSerie.filter((s) => s.parties >= 3).slice(-30);
+  c.append(tuiles([["note moyenne", enNote(note.moyenne), `${fr(note.parties)} ${note.parties > 1 ? "parties notées" : "partie notée"}`]]));
+  if (series.length < 2) {
+    c.append(el("p", "stats__vide", "Il faut au moins deux séries de 3 parties pour tracer la courbe."));
+  } else {
+    const notes = series.map((s) => s.note);
+    // Au quart pres, 1 toujours visible.
+    const min = Math.min(0.75, Math.floor(Math.min(...notes) * 4) / 4);
+    const max = Math.max(1.25, Math.ceil(Math.max(...notes) * 4) / 4);
+    c.append(el("p", "stats__sous-titre", "Série après série (3 parties au moins, les 30 dernières)"));
+    c.append(
+      courbe(
+        series.map((s) => ({
+          valeur: s.note,
+          titre: `${dateCourte(s.debut)} ${heureCourte(s.debut)} · note ${enNote(s.note)} · ${s.parties} parties · ${s.victoires} V / ${s.defaites} D`,
+        })),
+        { min, max, reference: 1, graduations: [min, 1, max], format: enNote },
+      ),
+    );
+  }
+  const colonnes = el("div", "stats__colonnes");
+  for (const [titre, groupes] of /** @type {const} */ ([
+    ["Par arme", note.parArme],
+    ["Par mode", note.parMode],
+  ])) {
+    const bloc = el("div");
+    bloc.append(
+      el("p", "stats__sous-titre", titre),
+      table(
+        ["", "Parties", "Note"],
+        groupes.slice(0, 8).map((g) => {
+          const valeur = el("span", g.parties < ECHANTILLON_MIN ? "stats__faible" : "", enNote(g.note));
+          if (g.parties < ECHANTILLON_MIN) valeur.title = `Moins de ${ECHANTILLON_MIN} parties : peu significatif`;
+          return [g.nom, fr(g.parties), valeur];
+        }),
+        { numeriques: [1, 2] },
+      ),
+    );
+    colonnes.append(bloc);
+  }
+  c.append(colonnes);
   return c;
 }
 
@@ -1100,7 +1163,7 @@ function affiche(ecran) {
   const parStage = carte("Par stage", undefined, "stats__carte--large");
   const stages = stats.parStage.slice(0, 26);
   const moitie = Math.ceil(stages.length / 2);
-  const deuxTables = el("div", "stats__colonnes");
+  const deuxTables = el("div", "stats__colonnes stats__colonnes--larges");
   deuxTables.append(tableDeGroupes(stages.slice(0, moitie), moitie));
   if (stages.length > moitie) deuxTables.append(tableDeGroupes(stages.slice(moitie), moitie));
   parStage.append(deuxTables);
@@ -1111,7 +1174,7 @@ function affiche(ecran) {
 
   elements.statsContenu.replaceChildren(
     ...section("Vue d'ensemble", cartes),
-    ...section("Progression", [carteJours(ecran), carteSeries(ecran), carteRang(ecran), carteObjectifs(ecran)]),
+    ...section("Progression", [carteNote(ecran), carteJours(ecran), carteSeries(ecran), carteRang(ecran), carteObjectifs(ecran)]),
     ...section("Où tu gagnes", [parMode, parLobby, parArme, carteAdversaires(ecran), parStage, carteGrille(ecran)]),
     ...section("Ton jeu", [carteLobby(ecran), carteMedailles(ecran), carteFatigue(ecran), carteRecords(ecran)]),
     ...section("Ton entourage", [carteCoequipiers(ecran), carteSessions(ecran), carteClub()]),

@@ -1,3 +1,4 @@
+import { KNOWN_LOBBIES } from "../src/statink/url.ts";
 import { describe, expect, test } from "vitest";
 import {
   libelleDuLobby,
@@ -130,6 +131,10 @@ describe("libelleDeLArme", () => {
 });
 
 describe("libelleDuLobby", () => {
+  test("chaque lobby propose a la recuperation a un nom francais", () => {
+    for (const cle of KNOWN_LOBBIES) expect(libelleDuLobby(cle), cle).not.toBe(cle);
+  });
+
   test("nomme les lobbies comme le jeu en francais", () => {
     expect(libelleDuLobby("private")).toBe("Match privé");
     expect(libelleDuLobby("xmatch")).toBe("Match X");

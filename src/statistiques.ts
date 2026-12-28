@@ -6,6 +6,7 @@
  * argument. Les noms sont traduits ici, la fenetre n'a plus qu'a afficher.
  */
 
+import { maNote } from "./battleDetail.ts";
 import { jobReussi, PAUSE_ENTRE_SERIES_MS } from "./historique.ts";
 import {
   libelleDeLaMedaille,
@@ -14,6 +15,7 @@ import {
   libelleDuStage,
   nomDeLArme,
 } from "./libelles.fr.ts";
+import type { FacteursDesArmes } from "./notePerf.ts";
 import type { ObjectifsArme } from "./reglages.ts";
 import { jugeLaManche } from "./report/objectifs.ts";
 import type { SessionSummary } from "./sessionList.ts";
@@ -311,7 +313,7 @@ const finDe = (match: StatinkBattle) => match.end_at?.time ?? match.start_at?.ti
 const enIso = (secondes: number | undefined) => (secondes === undefined ? undefined : new Date(secondes * 1000).toISOString());
 
 /** Decoupe en series : une pause de plus de 30 min entre deux parties en commence une autre. */
-function decoupeEnSeries(matchs: readonly StatinkBattle[]): StatinkBattle[][] {
+export function decoupeEnSeries(matchs: readonly StatinkBattle[]): StatinkBattle[][] {
   const series: StatinkBattle[][] = [];
   let finPrecedente: number | undefined;
   for (const match of matchs) {
@@ -734,6 +736,70 @@ export function objectifsParSerie(
     if (jugees > 0 && premier !== undefined) lignes.push({ debut: enIso(debutDe(premier)) ?? "", jugees, tenues });
   }
   return lignes;
+}
+
+/** Ma note de performance moyenne sur un regroupement de parties. */
+export type NoteMoyenne = { cle: string; nom: string; parties: number; note: number };
+
+/** Ma note de performance dans le temps ; 1 est la moyenne de l'arme jouee. */
+export type SuiviDeLaNote = {
+  /** Sur les parties notees de la periode. */
+  parties: number;
+  moyenne: number;
+  /** Du plus ancien au plus recent ; `debut` en ISO. */
+  parSerie: { debut: string; parties: number; victoires: number; defaites: number; note: number }[];
+  /** Les plus joues d'abord. */
+  parArme: NoteMoyenne[];
+  parMode: NoteMoyenne[];
+};
+
+/** Suit ma note de performance ; `undefined` si aucune partie n'est notee. */
+export function suiviDeLaNote(
+  matchsLus: readonly StatinkBattle[],
+  facteurs: FacteursDesArmes,
+): SuiviDeLaNote | undefined {
+  const matchs = [...matchsLus].sort((a, b) => (debutDe(a) ?? 0) - (debutDe(b) ?? 0));
+  const notes = new Map<StatinkBattle, number>();
+  for (const match of matchs) {
+    const note = maNote(match, facteurs);
+    if (note !== undefined) notes.set(match, note);
+  }
+  if (notes.size === 0) return undefined;
+  const moyenne = (valeurs: readonly number[]) => valeurs.reduce((somme, valeur) => somme + valeur, 0) / valeurs.length;
+
+  const regroupeLesNotes = (cleDe: (match: StatinkBattle) => { cle: string; nom: string } | undefined): NoteMoyenne[] => {
+    const groupes = new Map<string, { nom: string; notes: number[] }>();
+    for (const [match, note] of notes) {
+      const quoi = cleDe(match);
+      if (quoi === undefined) continue;
+      const groupe = groupes.get(quoi.cle) ?? { nom: quoi.nom, notes: [] };
+      groupe.notes.push(note);
+      groupes.set(quoi.cle, groupe);
+    }
+    return [...groupes]
+      .map(([cle, groupe]) => ({ cle, nom: groupe.nom, parties: groupe.notes.length, note: moyenne(groupe.notes) }))
+      .sort((a, b) => b.parties - a.parties || a.nom.localeCompare(b.nom));
+  };
+
+  const parSerie = decoupeEnSeries(matchs).flatMap((serie) => {
+    const notees = serie.filter((match) => notes.has(match));
+    const premier = serie[0];
+    if (premier === undefined || notees.length === 0) return [];
+    return {
+      debut: enIso(debutDe(premier)) ?? "",
+      parties: notees.length,
+      victoires: notees.filter(victoire).length,
+      defaites: notees.filter(defaite).length,
+      note: moyenne(notees.map((match) => notes.get(match) as number)),
+    };
+  });
+  return {
+    parties: notes.size,
+    moyenne: moyenne([...notes.values()]),
+    parSerie,
+    parArme: regroupeLesNotes(arme),
+    parMode: regroupeLesNotes(mode),
+  };
 }
 
 export type BilanContreUneEquipe = { nom: string; sessions: number; victoires: number; defaites: number };

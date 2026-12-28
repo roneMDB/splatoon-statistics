@@ -156,6 +156,10 @@ const LOBBIES: Record<string, string> = {
   splatfest_challenge: "Festival (défi)",
   splatfest_open: "Festival (ouvert)",
   private: "Match privé",
+  // Filtres de recherche de stat.ink, qui regroupent plusieurs lobbies.
+  "!private": "Tout sauf les matchs privés",
+  "@bankara": "Match anarchie (série et ouvert)",
+  "@splatfest": "Festival (défi et ouvert)",
 };
 
 /** Libelle francais d'un lobby, ou son nom anglais si la cle est inconnue. */

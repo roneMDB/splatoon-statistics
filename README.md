@@ -73,14 +73,19 @@ filtres (mode, résultat, jour, échecs seulement) bornent la liste. En tête, l
 dernière série (parties séparées de moins de 30 minutes) : bilan, série de
 victoires ou de défaites en cours, frise, et « Récupérer ces parties », qui
 remplit la fenêtre du formulaire. Trente minutes après la dernière partie, la
-série est déclarée finie : une notification invite à en faire le compte rendu.
+série est déclarée finie : une notification donne son bilan, et un résumé
+dépliable la compare aux 30 jours d'avant (victoires, note, K/A/M, spéciaux,
+meilleure partie et la moins bonne). Pendant la série, une **alerte de fatigue** (notification et
+bandeau, une notification par série) propose une pause quand, sur les cinq dernières parties, au
+moins trois sont perdues et la note passe sous 90 % de l'habitude ; jamais avant
+la sixième partie, ni en match privé.
 Un journal dépliable montre la sortie brute.
 
 La veille peut aussi partir seule chaque jour à une heure donnée, et s'arrêter
 seule après un temps sans partie (réglages `veille.heureDeDemarrage` et
 `veille.arretApresMinutes`). Les notifications du système (réglage
 `notifications`) signalent une partie envoyée quand la fenêtre est en
-arrière-plan, un envoi raté, la fin d'une série et l'arrêt automatique.
+arrière-plan, un envoi raté, la fin d'une série, l'alerte de fatigue et l'arrêt automatique.
 
 La liste survit au redémarrage : elle est gardée dans une base SQLite,
 `historique.sqlite`, dans le dossier de données de l'application
@@ -99,7 +104,8 @@ remplit de nouveau à la relecture suivante. La sauvegarde en garde une copie
 
 ### Statistiques
 
-L'onglet **Statistiques** calcule tout sur l'historique, sans réseau. Le bouton
+L'onglet **Statistiques** calcule tout sur l'historique, sans réseau. La carte
+**Note de performance** suit la note série après série, par arme et par mode. Le bouton
 **Filtres** déplie les critères, résumés à côté de lui : la période (ce jour
 depuis minuit, 7, 30, 90 jours, tout, ou entre deux dates et heures ; sans heure
 de fin, jusqu'à maintenant), le type de partie (un lobby — classique, anarchie,
@@ -658,7 +664,8 @@ structure, types et valeurs dont le code dépend.
 | `src/veille.ts` | Veille s3s : commandes de lancement et d'arrêt, lecture des événements du pilote |
 | `src/notePerf.ts` | Note de performance selon l'arme (méthode Splatelo) ; facteurs lus et gardés par `src/electron/facteursHandler.ts` |
 | `src/historique.ts` | Historique des parties envoyées : base SQLite (`node:sqlite`), fusion veille + stat.ink par `uuid`, Salmon Run, filtres |
-| `src/statistiques.ts` | Statistiques calculées sur l'historique (module pur) |
+| `src/statistiques.ts` | Statistiques calculées sur l'historique, note de performance dans le temps (module pur) |
+| `src/serie.ts` | Résumé de la dernière série et alerte de fatigue (module pur) |
 | `src/rotation.ts` | Rotation en cours, lue sur splatoon3.ink, et mon bilan sur chaque stage |
 | `src/exportCsv.ts` | L'historique en CSV pour Excel |
 | `src/discord.ts` | Envoi du compte rendu et de la planche sur un webhook Discord |
@@ -697,6 +704,7 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/renderer/reglages.js` | Écran des réglages |
 | `src/electron/renderer/veille.js` | Bouton et suivi de la veille s3s |
 | `src/electron/renderer/onglets.js` | Onglets « Nouvelle session », « Parties envoyées » (ouvert au lancement), « Statistiques » et « Armes » |
+| `src/electron/renderer/serie.js` | Résumé de la dernière série et bandeau de fatigue, dans « Parties envoyées » |
 | `src/electron/renderer/statistiques.js` | Onglet « Statistiques » : cartes, grille, courbes, rotation, club |
 | `src/electron/renderer/armes.js` | Critères de performance de Splatelo, arme par arme |
 | `src/electron/renderer/envois.js` | Parties envoyées (l'historique), jour par jour, dépliables sur leurs statistiques |

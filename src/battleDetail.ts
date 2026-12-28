@@ -312,6 +312,12 @@ function notesDe(battle: StatinkBattle, facteurs: FacteursDesArmes): Map<Statink
   return new Map(membres.map((membre, rang) => [membre, notes[rang] as NoteDeManche]));
 }
 
+/** Ma note sur une manche ; `undefined` si mes statistiques n'y sont pas. */
+export function maNote(battle: StatinkBattle, facteurs: FacteursDesArmes): number | undefined {
+  for (const [membre, note] of notesDe(battle, facteurs)) if (membre.me === true) return note.valeur;
+  return undefined;
+}
+
 /** Aplatit une manche en vue detaillee, deja traduite. Avec `facteurs`, chaque joueur est note. */
 export function toBattleDetail(battle: StatinkBattle, facteurs?: FacteursDesArmes): BattleDetail {
   const debutMs = Date.parse(battle.start_at?.iso8601 ?? "");

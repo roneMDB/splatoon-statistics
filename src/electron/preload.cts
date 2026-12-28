@@ -59,6 +59,7 @@ const CANAUX = {
   serieTerminee: "historique:serie-terminee",
   statistiques: "statistiques:ecran",
   statistiquesRotation: "statistiques:rotation",
+  statistiquesSerie: "statistiques:serie",
   statistiquesClub: "statistiques:club",
   discordEnvoie: "discord:envoie",
   veilleRenvoie: "veille:renvoie",
@@ -161,6 +162,7 @@ contextBridge.exposeInMainWorld("splatoonApi", {
 
   statistiques: (filtres: unknown) => ipcRenderer.invoke(CANAUX.statistiques, filtres),
 
+  statistiquesSerie: () => ipcRenderer.invoke(CANAUX.statistiquesSerie),
   statistiquesRotation: () => ipcRenderer.invoke(CANAUX.statistiquesRotation),
 
   statistiquesClub: (force?: boolean) => ipcRenderer.invoke(CANAUX.statistiquesClub, force === true),

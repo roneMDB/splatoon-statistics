@@ -94,7 +94,7 @@ export type Reglages = {
   };
   /**
    * Notifications du systeme : partie envoyee, envoi rate, veille arretee,
-   * serie terminee.
+   * serie terminee, alerte de fatigue.
    */
   notifications: boolean;
   /**

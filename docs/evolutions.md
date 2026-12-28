@@ -16,10 +16,14 @@ Pistes notées le 28/11/2026. ✅ = fait, ⏸ = pas fait (raison donnée).
 - ✅ Records et médailles.
 - ✅ Salmon Run : réussite, œufs, par carte et par arme.
 - ✅ Rang anarchie et puissance X dans le temps.
+- ✅ Note de performance (méthode Splatelo) série après série, par arme et par mode.
 
 ## Parties envoyées et veille
 
-- ✅ Mes chiffres sur chaque ligne.
+- ✅ Mes chiffres sur chaque ligne ; score, enjeu, et statistiques de chaque joueur dans une partie dépliée.
+- ✅ Note de performance selon l'arme, et onglet « Armes » avec les critères de Splatelo.
+- ✅ Résumé de fin de série, comparé aux 30 jours d'avant.
+- ✅ Alerte de fatigue (règle calibrée sur l'historique, voir `src/serie.ts`).
 - ✅ Fin de série détectée (30 min) : notification et invitation au compte rendu.
 - ✅ « Renvoyer » sur une partie en échec (relance la veille, dont le rattrapage renvoie).
 - ✅ Notifications Windows : partie envoyée, échec, série terminée, veille arrêtée.

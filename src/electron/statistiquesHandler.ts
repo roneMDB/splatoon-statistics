@@ -7,18 +7,22 @@
  */
 
 import type { Historique } from "../historique.ts";
+import type { FacteursDesArmes } from "../notePerf.ts";
 import type { ObjectifsArme } from "../reglages.ts";
 import { avecMonBilan, lisLesCreneaux, type CreneauDeRotation } from "../rotation.ts";
+import { JOURS_D_HABITUDE, resumeLaDerniereSerie, type ResumeDeSerie } from "../serie.ts";
 import type { SessionSummary } from "../sessionList.ts";
 import {
   bilanDesSessions,
   calculeLesStatistiques,
   filtreLesMatchs,
   objectifsParSerie,
+  suiviDeLaNote,
   valeursPresentes,
   type Groupe,
   type ObjectifsDeLaSerie,
   type Statistiques,
+  type SuiviDeLaNote,
 } from "../statistiques.ts";
 import type { StatinkBattle, StatinkSalmon } from "../statink/types.ts";
 
@@ -164,6 +168,8 @@ export type EcranDesStatistiques = {
   choix: ChoixDesFiltres;
   stats: Statistiques;
   objectifs: ObjectifsDeLaSerie[];
+  /** Absent sans facteurs d'arme, ou sans partie notee. */
+  note?: SuiviDeLaNote;
   sessions: ReturnType<typeof bilanDesSessions>;
   /** Matchs dans la base, toutes periodes confondues. */
   matchsGardes: number;
@@ -186,6 +192,8 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
   sessions: () => Promise<readonly SessionSummary[]>;
   objectifsParArme: Readonly<Record<string, ObjectifsArme>>;
   comptesDuClub: readonly string[];
+  /** Facteurs d'arme de la note de performance ; absents, rien n'est note. */
+  facteurs?: () => Promise<FacteursDesArmes | undefined>;
   litLesHoraires: () => Promise<unknown>;
   litLesDerniers: (compte: string) => Promise<StatinkBattle[]>;
   horloge?: () => number;
@@ -200,15 +208,26 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
     const { depuis, jusqua } = bornesDe(filtres.periode, horloge());
     const { matchs, jobs } = appliqueLesFiltres(base.matchs(depuis, jusqua), base.jobs(depuis, jusqua), filtres, sessions);
     const tous = base.matchs();
+    const facteurs = await dependances.facteurs?.();
+    const note = facteurs === undefined ? undefined : suiviDeLaNote(matchs, facteurs);
     const typeDeSession = filtres.type?.startsWith("session:") ? filtres.type.slice("session:".length) : undefined;
     return {
       filtres,
       choix: choixDesFiltres(tous, base.jobs().length, sessions),
       stats: calculeLesStatistiques(matchs, jobs),
       objectifs: objectifsParSerie(matchs, dependances.objectifsParArme),
+      ...(note !== undefined ? { note } : {}),
       sessions: bilanDesSessions(typeDeSession === undefined ? sessions : sessions.filter((s) => s.type === typeDeSession)),
       matchsGardes: tous.length,
     };
+  }
+
+  /** La derniere serie, comparee aux jours qui la precedent ; `undefined` sans partie recente. */
+  async function serie(): Promise<ResumeDeSerie | undefined> {
+    const facteurs = await dependances.facteurs?.();
+    // Deux fois les jours d'habitude : une serie d'il y a quelques semaines garde les siens.
+    const depuis = Math.floor(horloge() / 1000) - 2 * JOURS_D_HABITUDE * 86_400;
+    return resumeLaDerniereSerie(dependances.base().matchs(depuis), facteurs, horloge());
   }
 
   /** Les creneaux en cours et suivants, avec mon bilan sur toute la base. */
@@ -253,5 +272,5 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
     return club.valeur;
   }
 
-  return { ecran, rotation, duClub };
+  return { ecran, serie, rotation, duClub };
 }

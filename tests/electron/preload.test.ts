@@ -69,6 +69,7 @@ const FONCTIONS = [
   ["onSerieTerminee", "serieTerminee"],
   ["statistiques", "statistiques"],
   ["statistiquesRotation", "statistiquesRotation"],
+  ["statistiquesSerie", "statistiquesSerie"],
   ["statistiquesClub", "statistiquesClub"],
   ["discordEnvoie", "discordEnvoie"],
   ["veilleRenvoie", "veilleRenvoie"],

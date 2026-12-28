@@ -70,6 +70,8 @@ export function creeLeGestionnaireDHistorique(dependances: {
   litLesJobs?: (utilisateur: string) => Promise<StatinkSalmon[]>;
   /** Un match, par l'identifiant de sa page. */
   litLeMatch: (id: string) => Promise<StatinkBattle>;
+  /** Le match d'une partie que la veille vient de signaler est dans la base. */
+  onMatchRecu?: (match: StatinkBattle) => void;
   /** Appele a chaque changement de la liste ou de la relecture. */
   onChange: () => void;
   /** Ou dire qu'une ecriture a echoue : rien de ceci ne doit faire tomber l'application. */
@@ -196,7 +198,9 @@ export function creeLeGestionnaireDHistorique(dependances: {
     // que son depliage n'attende pas le reseau. Un echec n'est pas grave, la
     // prochaine relecture le rattrapera.
     if ((partie.statut === "envoyee" || partie.statut === "deja") && partie.url !== undefined) {
-      match(partie.url).catch(() => {});
+      match(partie.url)
+        .then((lu) => dependances.onMatchRecu?.(lu))
+        .catch(() => {});
     }
   }
 
