@@ -121,7 +121,7 @@ export function afficheLaManche(detail, position, suite) {
 
 /**
  * ` 38-100 %`, ou rien sans score.
- * @param {BattleDetail} detail
+ * @param {Pick<BattleDetail, "score">} detail
  */
 export function texteDuScore(detail) {
   return detail.score === undefined
@@ -131,7 +131,7 @@ export function texteDuScore(detail) {
 
 /**
  * ` · 3 min 12`, ou rien sans duree.
- * @param {BattleDetail} detail
+ * @param {Pick<BattleDetail, "dureeSecondes">} detail
  */
 export function texteDeLaDuree(detail) {
   return detail.dureeSecondes === undefined

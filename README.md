@@ -55,11 +55,16 @@ Sous le bouton, l'application dit où en est la veille (rattrapage, attente avec
 rafraîchissement des jetons) et en fait le bilan. À droite, trois onglets :
 **Nouvelle session** (le formulaire de récupération), **Statistiques** (voir
 plus bas) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
-par jour : heure, mode, stage, résultat, mes chiffres (kills/assistances/morts ·
+par jour : heure, mode, stage, résultat et score, mes chiffres (kills/assistances/morts ·
 spéciaux, ou œufs d'or et vagues en Salmon Run), puis « envoyée ✓ » avec un lien
 vers stat.ink, ou « échec de l'envoi » (la réponse de stat.ink au survol) et un
 bouton **Renvoyer**, qui relance la veille : son rattrapage (`-r`) renvoie ce qui
-manque à stat.ink. Une ligne se déplie sur les statistiques des huit joueurs. Des
+manque à stat.ink. Une seconde ligne, plus discrète, donne le lobby, l'arme, la durée,
+l'encrage, et selon le match le rang, les points gagnés ou perdus et la puissance
+(stage et danger en Salmon Run). Une ligne de match se déplie sur mes indicateurs (ratio,
+participation, éliminations et encre par minute, part d'encre, place dans
+l'équipe), les statistiques des huit joueurs avec le total de chaque équipe, et
+mon équipement. Des
 filtres (mode, résultat, jour, échecs seulement) bornent la liste. En tête, la
 dernière série (parties séparées de moins de 30 minutes) : bilan, série de
 victoires ou de défaites en cours, frise, et « Récupérer ces parties », qui

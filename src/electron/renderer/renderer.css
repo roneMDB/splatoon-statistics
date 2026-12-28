@@ -885,6 +885,7 @@ button:disabled {
 }
 
 .envois__liste {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -938,9 +939,9 @@ button:disabled {
  */
 .envoi__deplier {
   display: grid;
-  grid-template-columns: 1.2em 3.2em minmax(0, 24em) 6em 7.5em 9.5em;
+  grid-template-columns: 1.2em 3.2em minmax(0, 24em) 10.5em 7.5em 9.5em;
   align-items: center;
-  gap: 8px;
+  gap: 1px 8px;
   min-width: 0;
   margin: 0;
   padding: 3px 0 3px 6px;
@@ -990,7 +991,42 @@ button:disabled {
 }
 
 .envoi__resultat {
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* La seconde ligne d'une partie, sous le stage : lobby, arme, duree, enjeu. */
+.envoi__infos {
+  grid-column: 3 / -1;
+  overflow: hidden;
+  color: var(--texte-doux);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * Liste etroite (la fenetre par defaut) : le mode et le stage gardent un rang
+ * entier, le resultat et mes chiffres passent dessous, les infos vont a la ligne.
+ */
+@container (max-width: 860px) {
+  .envoi__deplier {
+    grid-template-columns: 1.2em 3.2em auto auto minmax(0, 1fr);
+    gap: 1px 12px;
+  }
+
+  .envoi__stage {
+    grid-column: 3 / -1;
+  }
+
+  .envoi__resultat {
+    grid-column: 3;
+  }
+
+  .envoi__infos {
+    white-space: normal;
+  }
 }
 
 .envoi--victoire .envoi__resultat {
@@ -1041,12 +1077,14 @@ button:disabled {
 }
 
 .envoi__detail {
+  overflow-x: auto;
   padding: 4px 12px 10px 30px;
   border-top: 1px dashed var(--trait);
   font-size: 13px;
 }
 
 .envoi__resume,
+.envoi__contexte,
 .envoi__medailles,
 .envoi__attente,
 .envoi__erreur {
@@ -1057,6 +1095,7 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.envoi__contexte,
 .envoi__medailles,
 .envoi__attente {
   color: var(--texte-doux);
@@ -1064,6 +1103,49 @@ button:disabled {
 
 .envoi__erreur {
   color: var(--erreur);
+}
+
+/* Mes indicateurs : une case chacun, a la ligne quand la place manque. */
+.envoi__bilan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.envoi__bilan div {
+  padding: 4px 10px 3px;
+  border: 1px solid var(--trait);
+  border-radius: 8px;
+}
+
+.envoi__bilan dt {
+  color: var(--texte-doux);
+  font-size: 11.5px;
+}
+
+.envoi__bilan dd {
+  margin: 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.envoi__equipement {
+  margin: 10px 0 0;
+  padding: 0;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+  list-style: none;
+}
+
+.envoi__equipement span {
+  display: inline-block;
+  min-width: 3.5em;
+}
+
+.envoi__equipement b {
+  color: var(--texte);
+  font-weight: 400;
 }
 
 .envoi__joueurs {
@@ -1095,6 +1177,11 @@ button:disabled {
 .envoi__joueurs tbody th[scope="row"] {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 12.5px;
+}
+
+.envoi__joueurs .envoi__total > * {
+  border-top: 1px solid var(--trait);
+  color: var(--texte-doux);
 }
 
 .envoi__camp th {

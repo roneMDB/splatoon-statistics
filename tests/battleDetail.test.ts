@@ -95,6 +95,66 @@ describe("toBattleDetail — entete", () => {
   });
 });
 
+describe("toBattleDetail — contexte et bilan", () => {
+  test("lit le lobby, le rang d'apres la manche, les points, la puissance et la serie", () => {
+    const detail = toBattleDetail(
+      manche({
+        lobby: { key: "bankara_challenge" },
+        rank_before: { key: "s", name: { en_US: "S" } },
+        rank_before_s_plus: null,
+        rank_after: { key: "s+", name: { en_US: "S+" } },
+        rank_after_s_plus: 0,
+        rank_exp_change: -8,
+        bankara_power_after: 1678.6,
+        challenge_win: 2,
+        challenge_lose: 1,
+      }),
+    );
+
+    expect(detail.lobby).toBe("Match anarchie (série)");
+    expect(detail.contexte).toEqual({
+      rang: "S+0",
+      pointsDeRang: -8,
+      puissance: 1678.6,
+      serie: { victoires: 2, defaites: 1 },
+    });
+  });
+
+  test("sans enjeu, le contexte est vide", () => {
+    expect(toBattleDetail(manche()).contexte).toEqual({});
+  });
+
+  test("calcule mes indicateurs sur la duree et l'equipe", () => {
+    const detail = toBattleDetail(
+      manche({
+        end_at: { time: 2, iso8601: "2026-09-11T19:49:28+00:00" },
+        our_team_members: [
+          membre({ me: true, kill: 6, assist: 2, death: 4, inked: 1000, rank_in_team: 2 }),
+          membre({ kill: 10, inked: 3000 }),
+        ],
+      }),
+    );
+
+    expect(detail.bilan).toEqual({
+      ratio: 1.5,
+      participation: 50,
+      killsParMinute: 1.2,
+      encreParMinute: 200,
+      partDEncre: 25,
+      rangDansLEquipe: 2,
+    });
+  });
+
+  test("sans mort, sans duree ni elimination d'equipe : rien d'infini", () => {
+    const moi = membre({ me: true, kill: 0, assist: 0, death: 0, inked: 0, rank_in_team: null });
+    expect(toBattleDetail(manche({ end_at: null, our_team_members: [moi] })).bilan).toEqual({ ratio: 0 });
+  });
+
+  test("pas de bilan si je ne suis pas dans la manche", () => {
+    expect(toBattleDetail(manche({ our_team_members: [membre()] })).bilan).toBeUndefined();
+  });
+});
+
 describe("toBattleDetail — joueurs", () => {
   test("separe les deux equipes", () => {
     const detail = toBattleDetail(manche());

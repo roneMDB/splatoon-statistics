@@ -187,11 +187,32 @@ describe("historique : chiffres, filtres, Salmon Run", () => {
     expect(historique.liste(1).parties[0]?.arme).toBeDefined();
   });
 
+  test("une partie relue porte son score et son enjeu ; sans eux, les champs manquent", () => {
+    const historique = ouvre();
+    historique.enregistreDeStatink([
+      deStatink({
+        our_team_count: 85,
+        their_team_count: 61,
+        rank_before: { key: "s+", name: { en_US: "S+" } },
+        rank_before_s_plus: 5,
+        rank_exp_change: 20,
+      }),
+    ]);
+    historique.enregistreDeLaVeille({ ...DU_PILOTE, id: "u-veille", debut: 1_000 });
+    const [relue, annoncee] = historique.liste(2).parties;
+    expect(relue).toMatchObject({
+      score: { nous: 85, eux: 61, unite: "pts" },
+      contexte: { rang: "S+5", pointsDeRang: 20 },
+    });
+    expect(annoncee).not.toHaveProperty("score");
+    expect(annoncee).not.toHaveProperty("contexte");
+  });
+
   test("un Salmon Run relu : reussi ou non selon ses vagues, avec ses oeufs", () => {
     const historique = ouvre();
     historique.enregistreLesJobs([job(), job({ uuid: "j-2", clear_waves: 2, start_at: { time: 1_795_812_000, iso8601: "" } })]);
     expect(historique.liste(10).parties).toMatchObject([
-      { nature: "job", id: "j-1", resultat: "Clear", stage: "Spawning Grounds", chiffres: { oeufs: 31, vagues: 3 } },
+      { nature: "job", id: "j-1", resultat: "Clear", stage: "Spawning Grounds", chiffres: { oeufs: 31, vagues: 3, danger: 100 } },
       { nature: "job", id: "j-2", resultat: "Defeat" },
     ]);
     expect(historique.jobs().map((j) => j.uuid)).toEqual(["j-2", "j-1"]);

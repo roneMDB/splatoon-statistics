@@ -14,12 +14,13 @@ import { libelleDeLaCapacite } from "./abilites.fr.ts";
 import {
   libelleDeLArme,
   libelleDeLaMedaille,
+  libelleDuLobby,
   libelleDuMode,
   libelleDuResultat,
   libelleDuStage,
   nomDeLArme,
 } from "./libelles.fr.ts";
-import type { StatinkBattle, StatinkTeamMember } from "./statink/types.ts";
+import type { KeyedName, StatinkBattle, StatinkTeamMember } from "./statink/types.ts";
 
 /** Une piece d'equipement et ses capacites, la principale en tete. */
 export type PieceEquipee = {
@@ -55,6 +56,34 @@ export type JoueurDeManche = {
 /** Score de fin de manche, meme forme que dans l'analyse de compte rendu. */
 export type ScoreDeManche = { nous: number; eux: number; unite: "%" | "pts" };
 
+/** Ce qui entoure une manche : son enjeu, plus que son deroulement. */
+export type ContexteDeManche = {
+  /** Nom du match challenge (« Brella Good »), en anglais : stat.ink n'a pas de cle. */
+  evenement?: string;
+  /** Rang anarchie apres la manche, sinon avant : « S+5 ». */
+  rang?: string;
+  /** Points de rang gagnes ou perdus. */
+  pointsDeRang?: number;
+  /** Puissance (X, anarchie, challenge ou festival) apres la manche, sinon avant. */
+  puissance?: number;
+  /** Victoires et defaites de la serie en cours (anarchie serie, match X). */
+  serie?: { victoires: number; defaites: number };
+};
+
+/** Mes indicateurs, calcules sur la manche. Un indicateur sans donnee est omis. */
+export type BilanDeManche = {
+  /** Eliminations par mort ; une manche sans mort compte comme une. */
+  ratio: number;
+  /** Part des eliminations de l'equipe ou j'ai pris part, en %. */
+  participation?: number;
+  killsParMinute?: number;
+  encreParMinute?: number;
+  /** Part de l'encrage de l'equipe, en %. */
+  partDEncre?: number;
+  /** Ma place dans l'equipe, 1 en tete. */
+  rangDansLEquipe?: number;
+};
+
 /** Une manche, vue en detail. */
 export type BattleDetail = {
   uuid: string;
@@ -77,6 +106,11 @@ export type BattleDetail = {
   ko: boolean;
   score?: ScoreDeManche;
   medailles: string[];
+  /** Nom francais du lobby. */
+  lobby?: string;
+  contexte: ContexteDeManche;
+  /** Absent si je ne suis pas dans la manche. */
+  bilan?: BilanDeManche;
   /**
    * Couleurs d'encre reelles des deux equipes, en RGBA hexadecimal tel que
    * stat.ink les donne (`a0c937ff`). Non validees ici, comme les pseudos :
@@ -154,7 +188,7 @@ function joueurDe(membre: StatinkTeamMember): JoueurDeManche {
 }
 
 /** Meme lecture que dans l'analyse : voir `src/report/analyse.ts`. */
-function lisLeScore(battle: StatinkBattle): ScoreDeManche | undefined {
+export function lisLeScore(battle: Record<string, unknown>): ScoreDeManche | undefined {
   const pourcentNous = Number.parseFloat(String(battle["our_team_percent"] ?? ""));
   const pourcentEux = Number.parseFloat(String(battle["their_team_percent"] ?? ""));
   if (Number.isFinite(pourcentNous) && Number.isFinite(pourcentEux)) {
@@ -168,6 +202,88 @@ function lisLeScore(battle: StatinkBattle): ScoreDeManche | undefined {
   }
 
   return undefined;
+}
+
+const nombreOuRien = (valeur: unknown): number | undefined =>
+  typeof valeur === "number" && Number.isFinite(valeur) ? valeur : undefined;
+
+/** Champs de puissance de stat.ink : un seul est rempli, selon le lobby. */
+const PUISSANCES = [
+  "x_power_after",
+  "x_power_before",
+  "bankara_power_after",
+  "bankara_power_before",
+  "series_weapon_power_after",
+  "series_weapon_power_before",
+  "event_power",
+  "fest_power",
+] as const;
+
+/** Champs du match que lisent `lisLeScore` et `lisLeContexte` : l'historique n'extrait qu'eux. */
+export const CHAMPS_DU_CONTEXTE: readonly string[] = [
+  "our_team_percent",
+  "their_team_percent",
+  "our_team_count",
+  "their_team_count",
+  "event",
+  "rank_before",
+  "rank_before_s_plus",
+  "rank_after",
+  "rank_after_s_plus",
+  "rank_exp_change",
+  "challenge_win",
+  "challenge_lose",
+  ...PUISSANCES,
+];
+
+/** Lit l'enjeu d'une manche ; ce que stat.ink ne donne pas est omis. */
+export function lisLeContexte(battle: Record<string, unknown>): ContexteDeManche {
+  const evenement = (battle["event"] as Partial<KeyedName> | null | undefined)?.name?.en_US;
+
+  const apres = battle["rank_after"] as KeyedName | null | undefined;
+  const lettre = apres ?? (battle["rank_before"] as KeyedName | null | undefined);
+  const splus = nombreOuRien(battle[apres == null ? "rank_before_s_plus" : "rank_after_s_plus"]);
+  const rang = lettre == null ? undefined : `${lettre.name?.en_US ?? lettre.key.toUpperCase()}${splus ?? ""}`;
+
+  const pointsDeRang = nombreOuRien(battle["rank_exp_change"]);
+  const puissance = PUISSANCES.map((champ) => nombreOuRien(battle[champ])).find((valeur) => valeur !== undefined);
+  const victoires = nombreOuRien(battle["challenge_win"]);
+  const defaites = nombreOuRien(battle["challenge_lose"]);
+
+  return {
+    ...(evenement !== undefined ? { evenement } : {}),
+    ...(rang !== undefined ? { rang } : {}),
+    ...(pointsDeRang !== undefined ? { pointsDeRang } : {}),
+    ...(puissance !== undefined ? { puissance } : {}),
+    ...(victoires !== undefined && defaites !== undefined ? { serie: { victoires, defaites } } : {}),
+  };
+}
+
+const auDixieme = (valeur: number) => Math.round(valeur * 10) / 10;
+
+function bilanDe(battle: StatinkBattle, dureeSecondes: number | undefined): BilanDeManche | undefined {
+  const equipe = battle.our_team_members ?? [];
+  const moi = equipe.find((membre) => membre.me);
+  if (moi === undefined) return undefined;
+
+  const kill = nombre(moi.kill);
+  const inked = nombre(moi.inked);
+  const killsDeLEquipe = equipe.reduce((somme, membre) => somme + nombre(membre.kill), 0);
+  const encreDeLEquipe = equipe.reduce((somme, membre) => somme + nombre(membre.inked), 0);
+  const minutes = dureeSecondes === undefined ? undefined : dureeSecondes / 60;
+  const rang = nombreOuRien(moi.rank_in_team);
+
+  return {
+    ratio: auDixieme(kill / Math.max(1, nombre(moi.death))),
+    ...(killsDeLEquipe > 0
+      ? { participation: Math.min(100, Math.round((100 * (kill + nombre(moi.assist))) / killsDeLEquipe)) }
+      : {}),
+    ...(minutes !== undefined
+      ? { killsParMinute: auDixieme(kill / minutes), encreParMinute: Math.round(inked / minutes) }
+      : {}),
+    ...(encreDeLEquipe > 0 ? { partDEncre: Math.round((100 * inked) / encreDeLEquipe) } : {}),
+    ...(rang !== undefined ? { rangDansLEquipe: rang } : {}),
+  };
 }
 
 /** Aplatit une manche en vue detaillee, deja traduite. */
@@ -185,6 +301,8 @@ export function toBattleDetail(battle: StatinkBattle): BattleDetail {
         .map(libelleDeLaMedaille)
     : [];
 
+  const bilan = bilanDe(battle, dureeSecondes);
+
   return {
     uuid: battle.uuid,
     url: typeof battle.url === "string" ? battle.url : "",
@@ -199,6 +317,11 @@ export function toBattleDetail(battle: StatinkBattle): BattleDetail {
     ko: battle.knockout === true,
     ...(lisLeScore(battle) !== undefined ? { score: lisLeScore(battle) } : {}),
     medailles,
+    ...(battle.lobby?.key !== undefined
+      ? { lobby: libelleDuLobby(battle.lobby.key, battle.lobby.name?.en_US) }
+      : {}),
+    contexte: lisLeContexte(battle),
+    ...(bilan !== undefined ? { bilan } : {}),
     ...(typeof battle["our_team_color"] === "string"
       ? { couleurNous: battle["our_team_color"] }
       : {}),

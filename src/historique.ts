@@ -21,6 +21,7 @@
 
 import { createRequire } from "node:module";
 import type { DatabaseSync as BaseSqlite } from "node:sqlite";
+import { CHAMPS_DU_CONTEXTE, lisLeContexte, lisLeScore, type ContexteDeManche, type ScoreDeManche } from "./battleDetail.ts";
 import { cleDuStageSplatnet, libelleDuLobby, libelleDuMode, libelleDuStage, nomDeLArme } from "./libelles.fr.ts";
 import { idDuMatchStatink } from "./statink/client.ts";
 import type { StatinkBattle, StatinkSalmon } from "./statink/types.ts";
@@ -38,6 +39,8 @@ export type ChiffresDeLaPartie = {
   /** Salmon Run : oeufs d'or rapportes, vagues reussies. */
   oeufs?: number;
   vagues?: number;
+  /** Salmon Run : niveau de danger, en %. */
+  danger?: number;
 };
 
 /** Une partie de l'historique, telle que la fenetre l'affiche. */
@@ -50,6 +53,9 @@ export type PartieDeLHistorique = Omit<PartieSuivie, "numero" | "id"> & {
   /** Nom francais de l'arme jouee. */
   arme?: string;
   chiffres?: ChiffresDeLaPartie;
+  score?: ScoreDeManche;
+  /** Rang, points, puissance... Absent tant que le match n'a pas ete relu, ou sans enjeu. */
+  contexte?: ContexteDeManche;
 };
 
 /** Ce que la liste peut ne garder. Un champ absent ne filtre pas. */
@@ -184,6 +190,9 @@ type Ligne = {
   inked: number | null;
   oeufs: number | null;
   vagues: number | null;
+  danger: number | null;
+  /** Les `CHAMPS_DU_CONTEXTE` du match, en JSON. */
+  contexte: string;
 };
 
 /** Colonnes lues pour la fenetre : celles de la table, et les chiffres du match garde. */
@@ -198,7 +207,9 @@ const COLONNES = `
   json_extract(statink, '$.inked') AS inked,
   (SELECT json_extract(joueur.value, '$.golden_eggs') FROM json_each(statink, '$.players') AS joueur
     WHERE json_extract(joueur.value, '$.me') = 1) AS oeufs,
-  json_extract(statink, '$.clear_waves') AS vagues
+  json_extract(statink, '$.clear_waves') AS vagues,
+  json_extract(statink, '$.danger_rate') AS danger,
+  json_object(${CHAMPS_DU_CONTEXTE.map((champ) => `'${champ}', json_extract(statink, '$.${champ}')`).join(", ")}) AS contexte
 `;
 
 const enIso = (secondes: number | null): string | undefined =>
@@ -215,7 +226,10 @@ function versLaFenetre(ligne: Ligne): PartieDeLHistorique {
     inked: ligne.inked ?? undefined,
     oeufs: ligne.oeufs ?? undefined,
     vagues: ligne.vagues ?? undefined,
+    danger: ligne.danger ?? undefined,
   });
+  const brut = JSON.parse(ligne.contexte) as Record<string, unknown>;
+  const contexte = lisLeContexte(brut);
   const champs = {
     debut: enIso(ligne.debut),
     fin: enIso(ligne.fin),
@@ -234,6 +248,8 @@ function versLaFenetre(ligne: Ligne): PartieDeLHistorique {
     lobby: nature === "battle" && ligne.lobby !== null ? libelleDuLobby(ligne.lobby) : undefined,
     arme: ligne.arme !== null ? nomDeLArme(ligne.arme, ligne.arme_nom ?? undefined) : undefined,
     chiffres: Object.keys(chiffres).length > 0 ? chiffres : undefined,
+    score: lisLeScore(brut),
+    contexte: Object.keys(contexte).length > 0 ? contexte : undefined,
   };
   return {
     nature,

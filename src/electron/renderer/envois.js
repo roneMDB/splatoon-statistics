@@ -157,6 +157,148 @@ function texteDesChiffresDe(partie) {
   return { court, long };
 }
 
+/** « 1 678,6 » : un nombre a la francaise. */
+/** @param {number} nombre */
+const enFrancais = (nombre) => nombre.toLocaleString("fr-FR");
+
+/**
+ * L'enjeu d'une manche, morceau par morceau : « Rang S+5 », « +20 pts ».
+ * @param {import("../../battleDetail.ts").ContexteDeManche} contexte
+ */
+function morceauxDuContexte(contexte) {
+  const morceaux = [];
+  if (contexte.rang !== undefined) morceaux.push(`Rang ${contexte.rang}`);
+  if (contexte.pointsDeRang !== undefined) {
+    morceaux.push(`${contexte.pointsDeRang > 0 ? "+" : ""}${contexte.pointsDeRang} pts`);
+  }
+  if (contexte.puissance !== undefined) morceaux.push(`Puissance ${enFrancais(contexte.puissance)}`);
+  if (contexte.serie !== undefined) {
+    morceaux.push(`Série ${contexte.serie.victoires} V / ${contexte.serie.defaites} D`);
+  }
+  return morceaux;
+}
+
+/**
+ * La seconde ligne d'une partie : lobby, arme, duree, encrage et enjeu ; pour
+ * un Salmon Run, stage et danger. Vide si l'on n'en sait rien.
+ * @param {PartieSuivie} partie
+ */
+function texteDesInfos(partie) {
+  const { chiffres, contexte } = partie;
+  /** @type {(string | undefined)[]} */
+  const morceaux = [];
+  if (partie.nature === "job") {
+    morceaux.push(partie.stage);
+    if (chiffres?.danger !== undefined) morceaux.push(`Danger ${enFrancais(chiffres.danger)} %`);
+  } else {
+    morceaux.push(contexte?.evenement ?? partie.lobby, partie.arme);
+  }
+  if (partie.debut !== undefined && partie.fin !== undefined) {
+    const secondes = Math.round((Date.parse(partie.fin) - Date.parse(partie.debut)) / 1000);
+    if (secondes > 0) morceaux.push(texteDeLaDuree({ dureeSecondes: secondes }).replace(" · ", ""));
+  }
+  if (chiffres?.inked !== undefined) morceaux.push(`${enFrancais(chiffres.inked)} p. d'encre`);
+  if (contexte !== undefined) morceaux.push(...morceauxDuContexte(contexte));
+  return morceaux.filter((morceau) => morceau !== undefined).join(" · ");
+}
+
+/**
+ * Mes indicateurs sur la manche, une case chacun.
+ * @param {import("../../battleDetail.ts").BilanDeManche} bilan
+ * @param {number} taille Nombre de joueurs dans mon equipe.
+ */
+function casesDuBilan(bilan, taille) {
+  const liste = document.createElement("dl");
+  liste.className = "envoi__bilan";
+  for (const [nom, valeur, titre] of /** @type {[string, string | undefined, string][]} */ ([
+    ["Ratio", enFrancais(bilan.ratio), "Éliminations par mort"],
+    [
+      "Participation",
+      bilan.participation === undefined ? undefined : `${bilan.participation} %`,
+      "Part des éliminations de l'équipe où j'ai une élimination ou une assistance",
+    ],
+    [
+      "Élim. / min",
+      bilan.killsParMinute === undefined ? undefined : enFrancais(bilan.killsParMinute),
+      "Éliminations par minute",
+    ],
+    [
+      "Encre / min",
+      bilan.encreParMinute === undefined ? undefined : enFrancais(bilan.encreParMinute),
+      "Points d'encrage par minute",
+    ],
+    [
+      "Part d'encre",
+      bilan.partDEncre === undefined ? undefined : `${bilan.partDEncre} %`,
+      "Ma part de l'encrage de l'équipe",
+    ],
+    [
+      "Place",
+      bilan.rangDansLEquipe === undefined ? undefined : `${bilan.rangDansLEquipe} / ${taille}`,
+      "Ma place dans le classement de l'équipe",
+    ],
+  ])) {
+    if (valeur === undefined) continue;
+    const boite = document.createElement("div");
+    boite.title = titre;
+    const terme = document.createElement("dt");
+    terme.textContent = nom;
+    const donnee = document.createElement("dd");
+    donnee.textContent = valeur;
+    boite.append(terme, donnee);
+    liste.append(boite);
+  }
+  return liste;
+}
+
+/**
+ * Mon equipement : une ligne par piece, la capacite principale en tete.
+ * @param {JoueurDeManche} joueur
+ */
+function monEquipement(joueur) {
+  const liste = document.createElement("ul");
+  liste.className = "envoi__equipement";
+  for (const { piece, capacites } of joueur.equipement) {
+    const li = document.createElement("li");
+    const nom = document.createElement("span");
+    nom.textContent = piece;
+    const principale = document.createElement("b");
+    principale.textContent = capacites[0] ?? "";
+    li.append(nom, " ", principale);
+    if (capacites.length > 1) li.append(` · ${capacites.slice(1).join(" · ")}`);
+    liste.append(li);
+  }
+  return liste;
+}
+
+/**
+ * Le total d'un camp, sous ses joueurs.
+ * @param {readonly JoueurDeManche[]} joueurs
+ */
+function ligneDuTotal(joueurs) {
+  /** @param {"kill" | "assist" | "death" | "special" | "inked"} champ */
+  const somme = (champ) => joueurs.reduce((total, joueur) => total + joueur[champ], 0);
+  const ligne = document.createElement("tr");
+  ligne.className = "envoi__total";
+  const nom = document.createElement("th");
+  nom.scope = "row";
+  nom.colSpan = 2;
+  nom.textContent = "Total";
+  ligne.append(nom);
+  for (const valeur of [
+    `${somme("kill")} (${somme("assist")})`,
+    String(somme("death")),
+    String(somme("special")),
+    enFrancais(somme("inked")),
+  ]) {
+    const cellule = document.createElement("td");
+    cellule.className = "envoi__nombre";
+    cellule.textContent = valeur;
+    ligne.append(cellule);
+  }
+  return ligne;
+}
+
 /**
  * Le tableau des huit joueurs : arme, K (A), morts, speciaux, encre.
  * @param {BattleDetail} detail
@@ -197,6 +339,7 @@ function tableauDesJoueurs(detail) {
     camp.textContent = titre;
     ligneDeCamp.append(camp);
     corps.append(ligneDeCamp, ...joueurs.map(ligneDeJoueur));
+    if (joueurs.length > 0) corps.append(ligneDuTotal(joueurs));
     table.append(corps);
   }
   return table;
@@ -254,13 +397,27 @@ function remplisLeDetail(bloc, url) {
         `${detail.rule} · ${detail.stage} · ${detail.resultLabel ?? "—"}` +
         `${texteDuScore(detail)}${detail.ko ? " KO" : ""}${texteDeLaDuree(detail)}`;
 
+      /** @type {HTMLElement[]} */
       const contenu = [resume];
+      const enjeu = [detail.lobby, detail.contexte.evenement, ...morceauxDuContexte(detail.contexte)].filter(
+        (morceau) => morceau !== undefined,
+      );
+      if (enjeu.length > 0) {
+        const contexte = document.createElement("p");
+        contexte.className = "envoi__contexte";
+        contexte.textContent = enjeu.join(" · ");
+        contenu.push(contexte);
+      }
       if (detail.medailles.length > 0) {
         const medailles = document.createElement("p");
         medailles.className = "envoi__medailles";
         medailles.textContent = `🏅 ${detail.medailles.join(" · ")}`;
         contenu.push(medailles);
       }
+
+      if (detail.bilan !== undefined) contenu.push(casesDuBilan(detail.bilan, detail.nous.length));
+      const moi = detail.nous.find((joueur) => joueur.moi);
+      const equipement = moi === undefined || moi.equipement.length === 0 ? [] : [monEquipement(moi)];
 
       const pied = document.createElement("p");
       pied.className = "envoi__pied";
@@ -271,7 +428,7 @@ function remplisLeDetail(bloc, url) {
       voir.addEventListener("click", () => void ouvreLaPartie(url));
       pied.append(voir);
 
-      bloc.replaceChildren(...contenu, tableauDesJoueurs(detail), pied);
+      bloc.replaceChildren(...contenu, tableauDesJoueurs(detail), ...equipement, pied);
     })
     .catch((erreur) => {
       if (bloc.dataset["url"] !== url) return;
@@ -352,7 +509,7 @@ function habilleLaLigne(li, partie) {
   const resultat = document.createElement("span");
   resultat.className = "envoi__resultat";
   resultat.textContent =
-    (partie.resultat ? RESULTATS[partie.resultat] ?? partie.resultat : "") + (partie.ko ? " KO" : "");
+    (partie.resultat ? RESULTATS[partie.resultat] ?? partie.resultat : "") + (partie.ko ? " KO" : "") + texteDuScore(partie);
 
   const chiffres = document.createElement("span");
   chiffres.className = "envoi__chiffres";
@@ -367,6 +524,14 @@ function habilleLaLigne(li, partie) {
   if (partie.message) statut.title = partie.message;
 
   deplier.append(chevron, heure, stage, resultat, chiffres, statut);
+  const texteInfos = texteDesInfos(partie);
+  if (texteInfos !== "") {
+    const infos = document.createElement("span");
+    infos.className = "envoi__infos";
+    infos.textContent = texteInfos;
+    infos.title = texteInfos;
+    deplier.append(infos);
+  }
   entete.append(deplier);
 
   // Un envoi rate se renvoie : la veille relancee rattrape ce qui manque a stat.ink.
