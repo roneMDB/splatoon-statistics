@@ -43,14 +43,28 @@ export type CriteresDesArmes = {
   calculeLe?: string;
 };
 
+/** Comment une mesure entre dans la note. */
+export type PartDeNote = {
+  attendu: number;
+  /** Facteur de l'arme : 1,3 veut dire 30 % de plus qu'un joueur moyen. */
+  facteur: number;
+  /** Fait sur attendu (l'inverse pour les morts), amorti et plafonne : 1 = comme prevu. */
+  rapport: number;
+  /** Vrai si le plafond a retenu le rapport. */
+  plafonne: boolean;
+  poids: number;
+  /** Ce que la mesure ajoute a 1, ou lui retire : `poids x (rapport - 1)`. */
+  effet: number;
+};
+
 export type NoteDeManche = {
   /** 1 = la moyenne de son arme. */
   valeur: number;
   /** Place parmi tous les joueurs notes de la manche, 1 en tete. */
   place: number;
   sur: number;
-  /** Ce qu'on attendait de son arme dans cette manche. */
-  attendu: Mesures;
+  /** Le calcul, mesure par mesure : `valeur` vaut 1 plus la somme des effets. */
+  parts: Record<Mesure, PartDeNote>;
   /** Faux si l'arme n'a pas de facteurs : elle est alors comptee comme moyenne. */
   armeConnue: boolean;
 };
@@ -126,17 +140,21 @@ export function notesDeLaManche(
   }));
 
   const notes = joueurs.map((joueur, rang) => {
-    const attendu = { kill: 0, assist: 0, death: 0, special: 0, inked: 0 };
     let valeur = 0;
+    const parts = {} as Record<Mesure, PartDeNote>;
     for (const { mesure, total, facteurs: somme } of totaux) {
-      attendu[mesure] = (total * (facteurs[rang]?.[mesure] ?? 1)) / somme;
+      const facteur = facteurs[rang]?.[mesure] ?? 1;
+      const attendu = (total * facteur) / somme;
       const reel = joueur[mesure] + AMORTI[mesure];
-      const prevu = attendu[mesure] + AMORTI[mesure];
+      const prevu = attendu + AMORTI[mesure];
       // Mourir moins que prevu est un bon point : le rapport s'inverse.
-      const rapport = mesure === "death" ? Math.min(plafondMorts, prevu / reel) : Math.min(PLAFOND, reel / prevu);
-      valeur += POIDS[mesure] * rapport;
+      const [brut, plafond] = mesure === "death" ? [prevu / reel, plafondMorts] : [reel / prevu, PLAFOND];
+      const rapport = Math.min(plafond, brut);
+      const poids = POIDS[mesure];
+      valeur += poids * rapport;
+      parts[mesure] = { attendu, facteur, rapport, plafonne: brut > plafond, poids, effet: poids * (rapport - 1) };
     }
-    return { valeur, attendu, armeConnue: facteurs[rang] !== undefined };
+    return { valeur, parts, armeConnue: facteurs[rang] !== undefined };
   });
   return notes.map((note) => ({
     ...note,

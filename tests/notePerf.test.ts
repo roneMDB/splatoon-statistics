@@ -16,7 +16,7 @@ describe("notesDeLaManche", () => {
   test("chacun a ce que son arme fait d'habitude : tout le monde a 1", () => {
     const notes = notesDeLaManche([joueur("Arme A", 9), joueur("arme d'ordre", 3)], facteurs);
     expect(notes.map((note) => note.valeur)).toEqual([expect.closeTo(1), expect.closeTo(1)]);
-    expect(notes[0]?.attendu.kill).toBe(9);
+    expect(notes[0]?.parts.kill.attendu).toBe(9);
     expect(notes[1]).toMatchObject({ armeConnue: true, sur: 2 });
   });
 
@@ -33,6 +33,18 @@ describe("notesDeLaManche", () => {
     // Attendu 10 : 11/1 plafonne a 2, et 11/21.
     expect(notes[0]?.valeur).toBeCloseTo(0.75 + 0.25 * 2);
     expect(notes[1]?.valeur).toBeCloseTo(0.75 + (0.25 * 11) / 21);
+  });
+
+  test("le detail explique la note : 1 plus la somme des effets", () => {
+    const notes = notesDeLaManche([joueur("Arme A", 6, 0), joueur("Arme d'Ordre", 6, 20)], facteurs);
+    for (const { valeur, parts } of notes) {
+      expect(1 + Object.values(parts).reduce((somme, { effet }) => somme + effet, 0)).toBeCloseTo(valeur);
+    }
+    expect(notes[0]?.parts.kill).toMatchObject({ facteur: 3, attendu: 9, poids: 0.3, plafonne: false });
+    expect(notes[0]?.parts.kill.rapport).toBeCloseTo(0.7);
+    expect(notes[0]?.parts.kill.effet).toBeCloseTo(-0.09);
+    // Attendu 10 morts, aucune : 11 fois mieux, retenu a 2 par le plafond.
+    expect(notes[0]?.parts.death).toMatchObject({ rapport: 2, plafonne: true, effet: 0.25 });
   });
 
   test("une arme inconnue compte comme moyenne ; une manche vide n'a pas de note", () => {

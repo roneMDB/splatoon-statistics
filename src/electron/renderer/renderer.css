@@ -1135,13 +1135,6 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-.envoi__attendu {
-  margin: 8px 0 0;
-  color: var(--texte-doux);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
 .envoi__equipement {
   margin: 10px 0 0;
   padding: 0;
@@ -1251,6 +1244,70 @@ button:disabled {
 .envoi__joueurs .envoi__suite td {
   padding: 0 0 10px 14px;
   white-space: normal;
+}
+
+/* Pourquoi cette note. Deux classes : le bloc vit aussi dans le tableau des joueurs, dont il ne prend pas les regles. */
+.note {
+  margin-top: 12px;
+  font-size: 12.5px;
+}
+
+.note summary {
+  width: fit-content;
+  margin: 0 0 2px;
+  cursor: pointer;
+  font-family: var(--titre);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.note p {
+  margin: 0;
+}
+
+.note .note__source {
+  margin-top: 4px;
+  color: var(--texte-doux);
+}
+
+.note .note__table {
+  width: 100%;
+  max-width: 620px;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.note .note__table th[scope],
+.note .note__table tr > td {
+  padding: 3px 0 2px 8px;
+  border-top: 1px solid var(--trait);
+  color: inherit;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 400;
+  text-align: right;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.note .note__table thead th[scope] {
+  border-top: 0;
+  color: var(--texte-doux);
+  font-size: 11.5px;
+}
+
+.note .note__table tr > th[scope]:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.note .note__table tr > .note__plus {
+  color: var(--victoire);
+}
+
+.note .note__table tr > .note__moins {
+  color: var(--defaite);
 }
 
 .envoi__moi {

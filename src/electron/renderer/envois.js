@@ -205,34 +205,123 @@ function texteDesInfos(partie) {
 
 /** « 1,12 ». */
 /** @param {import("../../notePerf.ts").NoteDeManche} note */
-const texteDeLaNote = (note) =>
-  note.valeur.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const texteDeLaNote = (note) => aDeuxDecimales(note.valeur);
+
+/** Les criteres de la note : cle, nom, et leur nom dans la phrase de resume. */
+const CRITERES = /** @type {const} */ ([
+  ["kill", "Éliminations", "les éliminations"],
+  ["assist", "Assistances", "les assistances"],
+  ["death", "Morts", "les morts"],
+  ["special", "Spéciaux", "les spéciaux"],
+  ["inked", "Encrage", "l'encrage"],
+]);
+
+/** En deca, un critere est « comme prevu » : il s'afficherait a 0,00 ou 0,01. */
+const EFFET_NOTABLE = 0.015;
+
+/** @param {number} valeur */
+const aDeuxDecimales = (valeur) =>
+  valeur.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** « +0,12 », « −0,08 ». @param {number} effet */
+function texteDeLEffet(effet) {
+  const texte = aDeuxDecimales(Math.abs(effet));
+  return texte === "0,00" ? texte : `${effet > 0 ? "+" : "−"}${texte}`;
+}
 
 /**
- * Ce qu'on attendait de l'arme d'un joueur, a cote de ce qu'il a fait. Vide
+ * Ce qui a le plus monte et le plus baisse la note.
+ * @param {import("../../notePerf.ts").NoteDeManche} note
+ */
+function resumeDeLaNote({ parts }) {
+  const tries = [...CRITERES].sort(([a], [b]) => parts[b].effet - parts[a].effet);
+  const haut = tries[0];
+  const bas = tries.at(-1);
+  const morceaux = [];
+  if (haut !== undefined && parts[haut[0]].effet >= EFFET_NOTABLE) {
+    morceaux.push(`ce qui monte le plus la note : ${haut[2]} (${texteDeLEffet(parts[haut[0]].effet)})`);
+  }
+  if (bas !== undefined && parts[bas[0]].effet <= -EFFET_NOTABLE) {
+    morceaux.push(`ce qui la baisse le plus : ${bas[2]} (${texteDeLEffet(parts[bas[0]].effet)})`);
+  }
+  const phrase = morceaux.length === 0 ? "tout est proche de ce qu'on attend de l'arme" : morceaux.join(" ; ");
+  return `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`;
+}
+
+/**
+ * Pourquoi cette note : chaque critere de Splatelo, ce qui etait attendu de
+ * l'arme, ce qui a ete fait, et l'effet sur la note. Replie d'office ; vide
  * sans note.
  * @param {JoueurDeManche} joueur
  */
-function attenduDuJoueur(joueur) {
+function calculDeLaNote(joueur) {
   const { note } = joueur;
   if (note === undefined) return [];
-  const ligne = document.createElement("p");
-  ligne.className = "envoi__attendu";
-  const morceaux = /** @type {const} */ ([
-    ["kill", "élim."],
-    ["assist", "assist."],
-    ["death", "morts"],
-    ["special", "spé"],
-    ["inked", "encre"],
-  ]).map(([mesure, nom]) => {
-    const chiffres = mesure === "inked" ? 0 : 1;
-    const attendu = note.attendu[mesure].toLocaleString("fr-FR", { maximumFractionDigits: chiffres });
-    return `${enFrancais(joueur[mesure])} ${nom} (${attendu})`;
-  });
-  ligne.textContent =
-    `Fait (attendu de l'arme) : ${morceaux.join(" · ")}` +
-    (note.armeConnue ? "" : " — arme sans facteurs, comptée comme moyenne");
-  return [ligne];
+  const bloc = document.createElement("details");
+  bloc.className = "note";
+  const titre = document.createElement("summary");
+  titre.textContent = `Pourquoi ${texteDeLaNote(note)} ?`;
+  const resume = document.createElement("p");
+  resume.textContent = resumeDeLaNote(note);
+
+  const table = document.createElement("table");
+  table.className = "note__table";
+  /** @param {"thead" | "tbody" | "tfoot"} partie @param {string[]} textes @param {string[]} [aides] */
+  const ajoute = (partie, textes, aides = []) => {
+    const section = table.querySelector(partie) ?? table.appendChild(document.createElement(partie));
+    const ligne = document.createElement("tr");
+    textes.forEach((texte, rang) => {
+      const cellule = document.createElement(rang === 0 || partie === "thead" ? "th" : "td");
+      if (cellule.tagName === "TH") cellule.scope = partie === "thead" ? "col" : "row";
+      cellule.textContent = texte;
+      const aide = aides[rang];
+      if (aide) cellule.title = aide;
+      ligne.append(cellule);
+    });
+    section.append(ligne);
+    return ligne;
+  };
+  ajoute(
+    "thead",
+    ["Critère", "Facteur", "Attendu", "Fait", "Rapport", "Poids", "Effet"],
+    [
+      "",
+      "Facteur de l'arme chez Splatelo : 1,30 = 30 % de plus qu'un joueur moyen",
+      "Le total des joueurs de la manche, réparti selon les facteurs de leurs armes",
+      "",
+      "Fait ÷ attendu ; attendu ÷ fait pour les morts. 1 est ajouté des deux côtés (50 pour l'encrage)",
+      "Part du critère dans la note, la même pour toutes les armes",
+      "Poids × (rapport − 1) : ce que le critère ajoute ou retire à 1",
+    ],
+  );
+  for (const [mesure, nom] of CRITERES) {
+    const part = note.parts[mesure];
+    const ligne = ajoute(
+      "tbody",
+      [
+        nom,
+        aDeuxDecimales(part.facteur),
+        part.attendu.toLocaleString("fr-FR", { maximumFractionDigits: mesure === "inked" ? 0 : 1 }),
+        enFrancais(joueur[mesure]),
+        `${aDeuxDecimales(part.rapport)}${part.plafonne ? " (max)" : ""}`,
+        `${Math.round(part.poids * 100)} %`,
+        texteDeLEffet(part.effet),
+      ],
+      part.plafonne ? ["", "", "", "", "Rapport plafonné par Splatelo"] : [],
+    );
+    if (Math.abs(part.effet) >= EFFET_NOTABLE) {
+      ligne.lastElementChild?.classList.add(part.effet > 0 ? "note__plus" : "note__moins");
+    }
+  }
+  ajoute("tfoot", ["Note = 1 + les effets", "", "", "", "", "", texteDeLaNote(note)]);
+
+  const source = document.createElement("p");
+  source.className = "note__source";
+  source.textContent =
+    "Critères de Splatelo, à retrouver dans l'onglet Armes. 1 = la moyenne de l'arme." +
+    (note.armeConnue ? "" : " Cette arme n'a pas de facteurs chez eux : elle est comptée comme moyenne.");
+  bloc.append(titre, resume, table, source);
+  return [bloc];
 }
 
 /**
@@ -417,7 +506,7 @@ function lignesDuJoueur(joueur, taille) {
   suite.hidden = true;
   const cellule = document.createElement("td");
   cellule.colSpan = COLONNES;
-  cellule.append(casesDuBilan(joueur, taille), ...attenduDuJoueur(joueur));
+  cellule.append(casesDuBilan(joueur, taille), ...calculDeLaNote(joueur));
   if (joueur.equipement.length > 0) cellule.append(equipementDuJoueur(joueur));
   suite.append(cellule);
 
@@ -504,7 +593,7 @@ function remplisLeDetail(bloc, url) {
         contenu.push(medailles);
       }
 
-      if (moi !== undefined) contenu.push(casesDuBilan(moi, detail.nous.length), ...attenduDuJoueur(moi));
+      if (moi !== undefined) contenu.push(casesDuBilan(moi, detail.nous.length), ...calculDeLaNote(moi));
       const equipement = moi === undefined || moi.equipement.length === 0 ? [] : [equipementDuJoueur(moi)];
 
       const pied = document.createElement("p");

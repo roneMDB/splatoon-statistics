@@ -67,7 +67,8 @@ l'équipe), les statistiques des huit joueurs avec le total de chaque équipe, e
 mon équipement ; un clic sur un joueur ouvre ses propres indicateurs et son
 équipement. Chaque joueur reçoit une note de performance selon son arme, d'après la
 méthode publiée par [Splatelo](https://splatelo.esportbros.tv) : 1 est la moyenne de
-l'arme. Les facteurs d'arme sont relus sur leur site au lancement, une fois par jour au plus, et gardés
+l'arme. « Pourquoi … ? », à déplier, en détaille le calcul, critère par critère : facteur de
+l'arme, attendu, fait, poids et effet sur la note. Les facteurs d'arme sont relus sur leur site au lancement, une fois par jour au plus, et gardés
 en local (**Mettre à jour**, dans l'onglet Armes, les relit tout de suite) ; sans eux, les parties s'affichent sans note. Des
 filtres (mode, résultat, jour, échecs seulement) bornent la liste. En tête, la
 dernière série (parties séparées de moins de 30 minutes) : bilan, série de
