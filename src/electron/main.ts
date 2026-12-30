@@ -32,6 +32,7 @@ import {
   updateSessionMeta,
 } from "../sessionList.ts";
 import { armesConnues } from "../armes.fr.ts";
+import { chargeLesImagesDeLaMap, chargeLesMaps } from "../maps.ts";
 import { toBattleRows } from "../battleRows.ts";
 import { toBattleDetail } from "../battleDetail.ts";
 import { criteresDesArmes } from "../notePerf.ts";
@@ -59,7 +60,7 @@ import {
 } from "../report/index.ts";
 import { cheminDePlanche, fabriqueLaPlancheAvecReprise } from "./plancheHandler.ts";
 import { outilsDePlanche } from "./planchePhotographe.ts";
-import { chargeLHabillage } from "../report/pictos.ts";
+import { chargeLesImagesDesArmes, chargeLHabillage } from "../report/pictos.ts";
 import { MOTIF_SCOTCH } from "../report/texture.ts";
 import { creeLaSauvegarde, destinationDeSauvegarde } from "../sauvegarde.ts";
 import { creeLaVeille } from "./veilleHandler.ts";
@@ -420,6 +421,12 @@ ipcMain.handle(IPC.criteresDesArmes, async (_event, metsAJour: unknown) => {
     ...(lusLe !== undefined ? { lusLe } : {}),
   };
 });
+
+ipcMain.handle(IPC.imagesDesArmes, () => chargeLesImagesDesArmes());
+
+ipcMain.handle(IPC.listeDesMaps, () => chargeLesMaps());
+
+ipcMain.handle(IPC.imagesDeLaMap, (_event, cle: unknown) => chargeLesImagesDeLaMap(String(cle)));
 
 /**
  * Les sections viennent de la fenetre : on les valide avant de lire quoi que

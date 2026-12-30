@@ -13,22 +13,26 @@
  * `correspondancesPictos.ts`.
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { STATINK_ORIGIN, USER_AGENT } from "../src/config.ts";
 import {
   LEANNY,
   nettoieLeSvgSplatNet,
   PICTOS_DE_SCORE,
+  PLAN_DE_CLABOUSSE_ARENA,
+  planDesPlans,
   planDeTelechargement,
   type ArmeMush,
   type ArmeStatink,
+  type FichierInkipedia,
   type SceneMush,
   type StageStatink,
 } from "./correspondancesPictos.ts";
 
 const DOSSIER = "assets/splatoon";
 const TENTATIVES = 4;
+const EN_PARALLELE = 6;
 
 /** `fetch` avec reprise : Cloudflare coupe parfois une connexion en plein vol. */
 async function telecharge(url: string): Promise<Buffer> {
@@ -51,6 +55,7 @@ const json = async <T>(url: string): Promise<T> =>
   JSON.parse((await telecharge(url)).toString("utf8")) as T;
 
 type ArbreGitHub = { tree: { path: string }[]; truncated: boolean };
+type ListeInkipedia = { continue?: unknown; query: { allimages: FichierInkipedia[] } };
 
 async function main(): Promise<void> {
   const armes = await json<ArmeStatink[]>(`${STATINK_ORIGIN}/api/v3/weapon`);
@@ -80,14 +85,33 @@ async function main(): Promise<void> {
     existe: (chemin) => chemins.has(chemin),
   });
 
+  // Les plans vus de dessus : tous les fichiers `S3_Map_…` d'Inkipedia.
+  const inkipedia = await json<ListeInkipedia>(
+    "https://splatoonwiki.org/w/api.php?action=query&list=allimages&aiprefix=S3_Map_&ailimit=500&aiprop=timestamp%7Curl&format=json",
+  );
+  if (inkipedia.continue !== undefined) throw new Error("Liste d'Inkipedia tronquee : plans incomplets.");
+  const plans = planDesPlans(stages, [...inkipedia.query.allimages, PLAN_DE_CLABOUSSE_ARENA]);
+  const telechargements = [...plan.telechargements, ...plans.telechargements];
+  const manquants = [...plan.manquants, ...plans.manquants];
+
+  // Un plan peut changer d'extension d'une version a l'autre : l'ancien fichier
+  // passerait devant le nouveau.
+  await rm(join(DOSSIER, "plans"), { recursive: true, force: true });
+
   let octets = 0;
-  for (const { source, cible } of plan.telechargements) {
-    const contenu = await telecharge(source);
-    const chemin = join(DOSSIER, cible);
-    await mkdir(dirname(chemin), { recursive: true });
-    await writeFile(chemin, contenu);
-    octets += contenu.length;
-  }
+  // Quelques fichiers a la fois : assez pour aller vite, sans bousculer les sources.
+  const file = [...telechargements];
+  await Promise.all(
+    Array.from({ length: EN_PARALLELE }, async () => {
+      for (let suivant = file.shift(); suivant !== undefined; suivant = file.shift()) {
+        const contenu = await telecharge(suivant.source);
+        const chemin = join(DOSSIER, suivant.cible);
+        await mkdir(dirname(chemin), { recursive: true });
+        await writeFile(chemin, contenu);
+        octets += contenu.length;
+      }
+    }),
+  );
 
   for (const { source, cible, couleur } of PICTOS_DE_SCORE) {
     const svg = nettoieLeSvgSplatNet((await telecharge(source)).toString("utf8"), couleur);
@@ -100,10 +124,10 @@ async function main(): Promise<void> {
   await writeFile(join(DOSSIER, "SOURCE.md"), texteDeProvenance(version), "utf8");
 
   console.log(
-    `${plan.telechargements.length + PICTOS_DE_SCORE.length} fichiers, ${Math.round(octets / 1024)} Ko, tables du jeu v${version}.`,
+    `${telechargements.length + PICTOS_DE_SCORE.length} fichiers, ${Math.round(octets / 1024)} Ko, tables du jeu v${version}.`,
   );
-  if (plan.manquants.length > 0) {
-    console.log(`Sans picto (${plan.manquants.length}) :\n  ${plan.manquants.join("\n  ")}`);
+  if (manquants.length > 0) {
+    console.log(`Sans picto (${manquants.length}) :\n  ${manquants.join("\n  ")}`);
   }
 }
 
@@ -120,9 +144,10 @@ d'un club. Ils ne sont couverts par aucune licence de ce depot.
 
 | Dossier | Source |
 |---|---|
-| \`armes/\`, \`sous/\`, \`speciales/\`, \`stages/\`, \`medailles/\` | [Leanny/splat3](https://github.com/Leanny/splat3), donnees extraites du jeu, tables v${version} |
+| \`armes/\`, \`sous/\`, \`speciales/\`, \`stages/\`, \`paysages/\`, \`medailles/\` | [Leanny/splat3](https://github.com/Leanny/splat3), donnees extraites du jeu, tables v${version} |
 | \`regles/\` (sauf \`tricolor.png\`), \`lobbies/\`, \`polices/\` | [misenhower/splatoon3.ink](https://github.com/misenhower/splatoon3.ink), depot sous licence MIT |
 | \`stats/\` | [splashcat-ink/splashcat](https://github.com/splashcat-ink/splashcat), pictos de SplatNet 3, couleur fixee au telechargement |
+| \`plans/\` | [Inkipedia](https://splatoonwiki.org), captures du jeu vues de dessus |
 | \`regles/tricolor.png\` | [Inkipedia](https://splatoonwiki.org/wiki/File:S3_icon_Tricolor_Turf_War.png) |
 
 Chaque fichier porte la cle stat.ink correspondante (\`armes/nzap89.png\`).

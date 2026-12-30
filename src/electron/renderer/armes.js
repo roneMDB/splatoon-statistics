@@ -33,6 +33,9 @@ const ECART_NOTABLE = 0.15;
 /** @type {CriteresDesArmes | undefined} */
 let criteres;
 
+/** Image de chaque arme, par cle. Lues une fois, apres le premier affichage. @type {Record<string, string> | undefined} */
+let images;
+
 /** @type {{ colonne: Colonne; croissant: boolean }} */
 let tri = { colonne: "jouees", croissant: false };
 
@@ -51,12 +54,54 @@ function compare(a, b) {
   return (croissant ? ecart : -ecart) || parNom;
 }
 
+/**
+ * L'image de l'arme, son nom francais, et son nom anglais s'il differe.
+ * @param {CritereDArme} arme
+ */
+function identiteDe(arme) {
+  const boite = document.createElement("div");
+  boite.className = "armes__identite";
+  // La place de l'image est gardee : les noms restent alignes sans elle.
+  const cadre = document.createElement("span");
+  cadre.className = "armes__image";
+  const source = arme.cle === undefined ? undefined : images?.[arme.cle];
+  if (source !== undefined) {
+    const image = document.createElement("img");
+    image.src = source;
+    image.alt = "";
+    cadre.append(image);
+  }
+  const noms = document.createElement("span");
+  noms.textContent = arme.nom;
+  if (arme.anglais !== undefined && arme.anglais !== arme.nom) {
+    const anglais = document.createElement("span");
+    anglais.className = "armes__anglais";
+    anglais.lang = "en";
+    anglais.textContent = arme.anglais;
+    noms.append(anglais);
+  }
+  boite.append(cadre, noms);
+  return boite;
+}
+
+/** Les images sont un plus : si elles manquent, le tableau garde ses noms. */
+async function chargeLesImages() {
+  if (images !== undefined) return;
+  images = {};
+  try {
+    images = await api.imagesDesArmes();
+    afficheLeTableau();
+  } catch {
+    images = undefined;
+  }
+}
+
 function afficheLeTableau() {
   if (criteres === undefined) return;
   const cherche = sansAccents(elements.armesRecherche.value.trim());
   const lignes = criteres.armes
     .filter((arme) => !elements.armesMiennes.checked || arme.jouees > 0)
-    .filter((arme) => sansAccents(arme.nom).includes(cherche))
+    .filter((arme) => [arme.nom, arme.anglais ?? ""].some((nom) => sansAccents(nom).includes(cherche)))
     .sort(compare);
 
   const entetes = document.createElement("tr");
@@ -91,7 +136,7 @@ function afficheLeTableau() {
       const ligne = document.createElement("tr");
       const nom = document.createElement("th");
       nom.scope = "row";
-      nom.textContent = arme.nom;
+      nom.append(identiteDe(arme));
       const jouees = document.createElement("td");
       jouees.textContent = arme.jouees === 0 ? "—" : arme.jouees.toLocaleString("fr-FR");
       ligne.append(nom, jouees);
@@ -178,4 +223,7 @@ async function lis(metsAJour) {
 elements.armesRecherche.addEventListener("input", afficheLeTableau);
 elements.armesMiennes.addEventListener("change", afficheLeTableau);
 elements.boutonArmesRelire.addEventListener("click", () => void lis(true));
-aLOuvertureDe("armes", () => void lis(false));
+aLOuvertureDe("armes", () => {
+  void lis(false);
+  void chargeLesImages();
+});

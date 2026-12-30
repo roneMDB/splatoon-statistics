@@ -67,6 +67,18 @@ describe("criteresDesArmes", () => {
     expect(Object.values(criteres.poids).reduce((somme, poids) => somme + poids)).toBeCloseTo(1);
   });
 
+  test("chaque arme connue porte sa cle et son nom anglais, meme nommee en anglais par le site", () => {
+    const mesures = { k: 1, a: 1, m: 1, s: 1, e: 1 };
+    const lus = lisLesFacteurs({
+      ...REPONSE,
+      facteurs: { Liquidateur: mesures, "Plastic-Bottle Shot Replica": mesures, Nouvelle: mesures },
+    }) as FacteursDesArmes;
+    const { armes } = criteresDesArmes(lus, []);
+    expect(armes[0]).toMatchObject({ nom: "Liquidateur", cle: "sshooter", anglais: "Splattershot" });
+    expect(armes[1]).toMatchObject({ cle: "petshooter_replica" });
+    expect(armes[2]).not.toHaveProperty("cle");
+  });
+
   test("une date illisible est ignoree", () => {
     expect(lisLesFacteurs({ ...REPONSE, calculeLe: "hier" })).not.toHaveProperty("calculeLe");
   });

@@ -26,7 +26,7 @@ export type ArmeStatink = {
 };
 
 /** Ce que ce projet garde d'un stage de `https://stat.ink/api/v3/stage`. */
-export type StageStatink = { key: string; aliases: string[] };
+export type StageStatink = { key: string; aliases: string[]; name?: { en_US?: string } };
 
 /** Une ligne de `WeaponInfoMain.json`, reduite aux champs utiles. */
 export type ArmeMush = {
@@ -142,6 +142,14 @@ export function numeroNintendo(aliases: readonly string[]): number | undefined {
   return alias === undefined ? undefined : Number(alias);
 }
 
+/**
+ * Tous les identifiants numeriques d'un stage. Certains en ont deux, dont un
+ * numero de variante absent des tables du jeu (`"107"` et `"25"`).
+ */
+export function numerosNintendo(aliases: readonly string[]): number[] {
+  return aliases.filter((valeur) => /^\d+$/.test(valeur)).map(Number);
+}
+
 /** `Work/Gyml/Bomb_Robot.spl__WeaponInfoSub.gyml` -> `Bomb_Robot`. */
 export function nomDeGyml(chemin: string | undefined): string | undefined {
   const nom = /\/([^/]+)\.spl__/.exec(chemin ?? "")?.[1];
@@ -213,13 +221,16 @@ export function planDeTelechargement(entrees: {
 
   const scenesParId = new Map(entrees.scenesMush.map((scene) => [scene.Id, scene]));
   for (const stage of entrees.stages) {
-    const numero = numeroNintendo(stage.aliases);
-    const scene = numero === undefined ? undefined : scenesParId.get(numero);
+    const scene = numerosNintendo(stage.aliases)
+      .map((numero) => scenesParId.get(numero))
+      .find((trouvee) => trouvee !== undefined);
     if (scene === undefined) {
       manquants.push(`stage ${stage.key}`);
       continue;
     }
-    ajoute(`images/stage/${nomDImageDeStage(scene.__RowId)}.png`, `stages/${stage.key}.png`, `stage ${stage.key}`);
+    const image = nomDImageDeStage(scene.__RowId);
+    ajoute(`images/stage/${image}.png`, `stages/${stage.key}.png`, `stage ${stage.key}`);
+    ajoute(`images/stageL/${image}.png`, `paysages/${stage.key}.png`, `paysage ${stage.key}`);
   }
 
   for (const [cle, fichier] of Object.entries(REGLES)) {
@@ -237,4 +248,74 @@ export function planDeTelechargement(entrees: {
   telechargements.push(...PICTOS_FIXES);
 
   return { telechargements, manquants };
+}
+
+/** Un fichier d'Inkipedia, tel que `list=allimages` le decrit. */
+export type FichierInkipedia = { name: string; url: string; timestamp: string };
+
+/** Clabousse Arena, stage de festival, dont le plan ne suit pas la convention de nommage. */
+export const PLAN_DE_CLABOUSSE_ARENA: FichierInkipedia = {
+  name: "S3_Map_Grand_Splatlands_Bowl_Turf_War.png",
+  url: "https://cdn.wikimg.net/en/splatoonwiki/images/e/ef/S3_Grand_Splatlands_Bowl_Map.png",
+  timestamp: "",
+};
+
+/** Modes dans les noms de fichiers d'Inkipedia -> regles stat.ink. */
+const MODES_INKIPEDIA: Readonly<Record<string, string>> = {
+  Turf_War: "nawabari",
+  Splat_Zones: "area",
+  Tower_Control: "yagura",
+  Rainmaker: "hoko",
+  Clam_Blitz: "asari",
+};
+
+/** `Um'ami_Ruins` et `Umami Ruins`, `MakoMart` et `Mako_Mart` : meme cle. */
+const nomCompact = (nom: string): string => nom.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Compare deux versions du jeu (`8.0`, `7.2.0`) ; l'absence de version est la plus ancienne. */
+function compareLesVersions(a: string, b: string): number {
+  const [gauche, droite] = [a, b].map((version) => version.split(".").map(Number)) as [number[], number[]];
+  for (let rang = 0; rang < Math.max(gauche.length, droite.length); rang += 1) {
+    const ecart = (gauche[rang] ?? 0) - (droite[rang] ?? 0);
+    if (ecart !== 0) return ecart;
+  }
+  return 0;
+}
+
+/**
+ * Choisit le plan vu de dessus de chaque stage dans chaque mode, parmi les
+ * fichiers `S3_Map_<stage>_<mode>[_<version>]` d'Inkipedia : le plus recent
+ * quand le stage a ete remanie. Les variantes (`_dropped`, la maree basse de
+ * Mahi-Mahi) et la tricolore sont laissees de cote.
+ */
+export function planDesPlans(stages: readonly StageStatink[], fichiers: readonly FichierInkipedia[]): Plan {
+  const cles = new Map(stages.map((stage) => [nomCompact(stage.name?.en_US ?? stage.key), stage.key]));
+  const retenus = new Map<string, { url: string; version: string; date: string; extension: string }>();
+
+  for (const { name, url, timestamp } of fichiers) {
+    const trouve =
+      /^S3_Map_(.+)_(Turf_War|Splat_Zones|Tower_Control|Rainmaker|Clam_Blitz)(?:_(\d+(?:\.\d+)*))?\.(jpg|png)$/.exec(name);
+    if (trouve === null) continue;
+    const [, nom = "", mode = "", version = "0", extension = ""] = trouve;
+    const cle = cles.get(nomCompact(nom));
+    if (cle === undefined) continue;
+    const plan = `${cle}_${MODES_INKIPEDIA[mode]}`;
+    const deja = retenus.get(plan);
+    const ecart = deja === undefined ? 1 : compareLesVersions(version, deja.version);
+    if (deja === undefined || ecart > 0 || (ecart === 0 && timestamp > deja.date)) {
+      retenus.set(plan, { url, version, date: timestamp, extension });
+    }
+  }
+
+  return {
+    telechargements: [...retenus].map(([plan, { url, extension }]) => ({
+      source: url,
+      cible: `plans/${plan}.${extension}`,
+    })),
+    manquants: stages.flatMap((stage) =>
+      Object.values(MODES_INKIPEDIA)
+        .filter((regle) => !retenus.has(`${stage.key}_${regle}`))
+        .map((regle) => `plan ${stage.key} ${regle}`),
+    ),
+  };
 }

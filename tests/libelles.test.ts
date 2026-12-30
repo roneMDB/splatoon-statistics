@@ -6,7 +6,9 @@ import {
   libelleDeLaMedaille,
   libelleDuMode,
   libelleDuStage,
+  cleDuStageSplatnet,
   nomDeLArme,
+  stagesConnus,
 } from "../src/libelles.fr.ts";
 
 describe("libelleDuMode", () => {
@@ -54,9 +56,26 @@ describe("libelleDuStage", () => {
   });
 
   test("retombe sur l'anglais du payload pour une carte pas encore traduite", () => {
-    expect(libelleDuStage("grand_arena", "Grand Splatlands Bowl")).toBe(
-      "Grand Splatlands Bowl",
-    );
+    expect(libelleDuStage("carte_future", "Future Stage")).toBe("Future Stage");
+  });
+});
+
+describe("stagesConnus", () => {
+  test("donne les 26 stages dans les deux langues, tries en francais", () => {
+    const stages = stagesConnus();
+    expect(stages).toHaveLength(26);
+    expect(stages[0]?.francais).toBe("Arène Méca-ramen");
+    expect(stages).toContainEqual({ cle: "masaba", francais: "Pont Esturgeon", anglais: "Hammerhead Bridge" });
+    expect(stages).toContainEqual({
+      cle: "grand_arena",
+      francais: "Clabousse Arena",
+      anglais: "Grand Splatlands Bowl",
+    });
+  });
+
+  test("les deux numeros SplatNet de Clabousse Arena y menent", () => {
+    expect(cleDuStageSplatnet("25")).toBe("grand_arena");
+    expect(cleDuStageSplatnet("107")).toBe("grand_arena");
   });
 });
 

@@ -52,9 +52,9 @@ La veille part seule à l'ouverture de l'application (réglage « Lancer la veil
 de la colonne des sessions, la relance. Elle lance `s3s-sync -r -M 60` dans WSL :
 vos parties partent sur stat.ink au fil de la session, sans terminal ouvert.
 Sous le bouton, l'application dit où en est la veille (rattrapage, attente avec le décompte avant la prochaine vérification,
-rafraîchissement des jetons) et en fait le bilan. À droite, quatre onglets :
+rafraîchissement des jetons) et en fait le bilan. À droite, cinq onglets :
 **Nouvelle session** (le formulaire de récupération), **Statistiques** (voir
-plus bas), **Armes** (les critères de performance de Splatelo pour chaque arme) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
+plus bas), **Armes** (les critères de performance de Splatelo pour chaque arme, avec son image et ses noms français et anglais), **Maps** (les maps du jeu, nom français et anglais, vue en grand et plan vu de dessus dans chaque mode) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
 par jour : heure, mode, stage, résultat et score, mes chiffres (kills/assistances/morts ·
 spéciaux, ou œufs d'or et vagues en Salmon Run), puis « envoyée ✓ » avec un lien
 vers stat.ink, ou « échec de l'envoi » (la réponse de stat.ink au survol) et un
@@ -705,10 +705,11 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/renderer/compteRendu.js` | Compte rendu et planche |
 | `src/electron/renderer/reglages.js` | Écran des réglages |
 | `src/electron/renderer/veille.js` | Bouton et suivi de la veille s3s |
-| `src/electron/renderer/onglets.js` | Onglets « Nouvelle session », « Parties envoyées » (ouvert au lancement), « Statistiques » et « Armes » |
+| `src/electron/renderer/onglets.js` | Onglets « Nouvelle session », « Parties envoyées » (ouvert au lancement), « Statistiques », « Armes » et « Maps » |
 | `src/electron/renderer/serie.js` | Résumé de la dernière série et bandeau de fatigue, dans « Parties envoyées » |
 | `src/electron/renderer/statistiques.js` | Onglet « Statistiques » : cartes, grille, courbes, rotation, club |
 | `src/electron/renderer/armes.js` | Critères de performance de Splatelo, arme par arme |
+| `src/electron/renderer/maps.js` | Onglet « Maps » : noms français et anglais, images et plans par mode |
 | `src/electron/renderer/envois.js` | Parties envoyées (l'historique), jour par jour, dépliables sur leurs statistiques |
 | `src/electron/renderer/markdown.js` | Rendu de l'aperçu. Moitié pure testée, DOM sans `innerHTML` |
 

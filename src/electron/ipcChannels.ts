@@ -32,6 +32,12 @@ export const IPC = {
   readStatinkBattle: "battle:read-statink",
   /** Les criteres de la note de performance, arme par arme, lus sur Splatelo. */
   criteresDesArmes: "armes:criteres",
+  /** L'image de chaque arme. */
+  imagesDesArmes: "armes:images",
+  /** Toutes les maps du jeu, avec leur vignette. */
+  listeDesMaps: "maps:liste",
+  /** La vue en grand et les plans d'une map. */
+  imagesDeLaMap: "maps:images",
   /** Redige le compte rendu d'une session ecrite. */
   buildReport: "report:build",
   /** Fabrique la planche de manches d'une session et l'ecrit en PNG. */
@@ -234,6 +240,12 @@ export type SplatoonApi = {
   readStatinkBattle: (url: string) => Promise<import("../battleDetail.ts").BattleDetail>;
   /** `undefined` si Splatelo n'a jamais pu etre lu. `metsAJour` : le relit tout de suite, et rejette en cas d'echec. */
   criteresDesArmes: (metsAJour?: boolean) => Promise<import("../notePerf.ts").CriteresDesArmes | undefined>;
+  /** Image de chaque arme, en URI `data:`, par cle stat.ink. */
+  imagesDesArmes: () => Promise<Record<string, string>>;
+  /** Toutes les maps, noms francais et anglais. */
+  listeDesMaps: () => Promise<import("../maps.ts").MapDuJeu[]>;
+  /** Vue en grand et plans par mode d'une map, par cle stat.ink. */
+  imagesDeLaMap: (cle: string) => Promise<import("../maps.ts").ImagesDeLaMap>;
   /** Rend le compte rendu en Markdown, pret a etre colle. */
   buildReport: (input: BuildReportInput) => Promise<string>;
   /**

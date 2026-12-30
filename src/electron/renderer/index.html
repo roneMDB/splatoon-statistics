@@ -391,6 +391,9 @@
             <button type="button" role="tab" class="onglet-principal" id="onglet-armes" aria-controls="armes">
               Armes
             </button>
+            <button type="button" role="tab" class="onglet-principal" id="onglet-maps" aria-controls="maps">
+              Maps
+            </button>
           </div>
 
           <!--
@@ -565,11 +568,32 @@
                 Une arme absente de la liste compte comme une arme moyenne.
               </p>
               <div class="armes__filtres">
-                <input type="search" id="armes-recherche" placeholder="Chercher une arme" aria-label="Chercher une arme" />
+                <input type="search" id="armes-recherche" placeholder="Chercher une arme (FR ou EN)" aria-label="Chercher une arme" />
                 <label><input type="checkbox" id="armes-miennes" /> Mes armes seulement</label>
                 <span class="armes__compte" id="armes-compte" role="status"></span>
               </div>
               <table class="armes__tableau" id="armes-tableau"></table>
+            </div>
+          </section>
+
+          <!-- Les maps du jeu : la grille, ou une map ouverte (voir maps.js). -->
+          <section class="envois maps" id="maps" role="tabpanel" aria-labelledby="onglet-maps" hidden>
+            <p class="maps__etat" id="maps-etat" role="status" hidden></p>
+            <div id="maps-liste">
+              <div class="maps__filtres">
+                <input type="search" id="maps-recherche" placeholder="Chercher une map (FR ou EN)" aria-label="Chercher une map" />
+                <span class="maps__compte" id="maps-compte" role="status"></span>
+              </div>
+              <div class="maps__grille" id="maps-grille"></div>
+            </div>
+            <div class="maps__fiche" id="maps-fiche" hidden>
+              <div class="envois__entete">
+                <h3 id="maps-nom"></h3>
+                <button type="button" class="bouton--discret" id="bouton-maps-retour">Toutes les maps</button>
+              </div>
+              <p class="maps__anglais" id="maps-anglais" lang="en"></p>
+              <div class="maps__vues" role="group" aria-label="Image affichée" id="maps-vues"></div>
+              <img class="maps__image" id="maps-image" alt="" hidden />
             </div>
           </section>
 

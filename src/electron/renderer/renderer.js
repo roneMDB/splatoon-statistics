@@ -17,6 +17,7 @@ import { etat } from "./etat.js";
 import "./fiche.js";
 import { rafraichisLaListe } from "./liste.js";
 import "./manche.js";
+import "./maps.js";
 import { montreLesChampsDuType, preRemplisLaFenetre } from "./recuperation.js";
 import "./reglages.js";
 import "./statistiques.js";

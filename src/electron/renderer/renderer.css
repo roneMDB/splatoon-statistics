@@ -1399,7 +1399,7 @@ button:disabled {
 }
 
 .armes__filtres input[type="search"] {
-  width: 16em;
+  width: 22em;
 }
 
 .armes__filtres label {
@@ -1434,6 +1434,31 @@ button:disabled {
   text-align: left;
 }
 
+.armes__identite {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.armes__image {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.armes__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.armes__anglais {
+  display: block;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+}
+
 .armes__tableau tbody tr:hover {
   background: rgba(242, 243, 250, 0.04);
 }
@@ -1465,6 +1490,124 @@ button:disabled {
 
 .armes__bas {
   color: var(--defaite);
+}
+
+/* --- Maps --- */
+
+.maps__filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+}
+
+.maps__filtres input {
+  width: 22em;
+}
+
+.maps__compte {
+  margin-left: auto;
+}
+
+.maps__compte,
+.maps__etat,
+.maps__anglais {
+  color: var(--texte-doux);
+  font-size: 13px;
+}
+
+.maps__etat,
+.maps__fiche .maps__anglais {
+  margin: 8px 0 0;
+}
+
+.maps__grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+/* Une map est un bouton : on lui retire l'allure des boutons d'action. */
+.maps__grille .maps__map {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0;
+  padding: 0 0 8px;
+  overflow: hidden;
+  border: 2px solid var(--trait);
+  border-radius: 10px;
+  background: var(--fond-champ);
+  box-shadow: none;
+  color: var(--texte);
+  font: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.maps__grille .maps__map:hover {
+  border-color: var(--accent);
+  transform: none;
+}
+
+.maps__map img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.maps__map span {
+  padding: 0 10px;
+}
+
+.maps__map .maps__nom {
+  padding-top: 8px;
+}
+
+.maps__vues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.maps__vues .maps__vue {
+  margin: 0;
+  padding: 4px 10px 3px;
+  border: 1px solid var(--trait);
+  border-radius: 8px;
+  background: var(--fond-champ);
+  box-shadow: none;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.maps__vues .maps__vue:hover {
+  border-color: var(--accent);
+  color: var(--texte);
+  transform: none;
+}
+
+.maps__vues .maps__vue[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--texte-sombre);
+}
+
+.maps__image {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+}
+
+.maps__image[hidden] {
+  display: none;
 }
 
 /* --- Manches --- */

@@ -1,7 +1,8 @@
 /**
  * Les onglets de la vue principale : « Nouvelle session » (le formulaire de
  * recuperation), « Parties envoyées » (l'historique, voir `envois.js`),
- * « Statistiques » (voir `statistiques.js`) et « Armes » (voir `armes.js`).
+ * « Statistiques » (voir `statistiques.js`), « Armes » (voir `armes.js`) et
+ * « Maps » (voir `maps.js`).
  *
  * L'application s'ouvre toujours sur « Parties envoyées » : c'est ce qu'on
  * vient regarder pendant une session.
@@ -9,7 +10,7 @@
 
 import { elements } from "./elements.js";
 
-/** @typedef {"session" | "envois" | "statistiques" | "armes"} Onglet */
+/** @typedef {"session" | "envois" | "statistiques" | "armes" | "maps"} Onglet */
 
 /** @type {Onglet} */
 let courant = "envois";
@@ -24,6 +25,7 @@ const ONGLETS = /** @type {const} */ ([
   ["envois", elements.ongletEnvois, elements.envois],
   ["statistiques", elements.ongletStatistiques, elements.statistiques],
   ["armes", elements.ongletArmes, elements.armes],
+  ["maps", elements.ongletMaps, elements.maps],
 ]);
 
 /** L'onglet montre. */

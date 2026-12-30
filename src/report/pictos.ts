@@ -13,6 +13,7 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { armesEnAnglais } from "../armes.en.ts";
 import { DEFAULT_PICTOS_DIR } from "../config.ts";
 import type { SessionFile } from "../store.ts";
 import { REGLES } from "./regles.ts";
@@ -24,6 +25,8 @@ export type CategoriePicto =
   | "regles"
   | "lobbies"
   | "stages"
+  | "paysages"
+  | "plans"
   | "medailles"
   | "stats"
   | "polices";
@@ -44,6 +47,7 @@ export const cleSure = (cle: string | undefined): cle is string =>
 
 const TYPES: Readonly<Record<string, string>> = {
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
 };
@@ -57,6 +61,9 @@ const EXTENSIONS: Readonly<Record<CategoriePicto, readonly string[]>> = {
   regles: [".svg", ".png"],
   lobbies: [".svg"],
   stages: [".png"],
+  // L'onglet « Maps » : la vue en grand, et le plan de chaque mode (`masaba_area`).
+  paysages: [".png"],
+  plans: [".jpg", ".png"],
   medailles: [".png"],
   // Les pictos de SplatNet 3 qui disent « elimination » et « mort ».
   stats: [".svg"],
@@ -93,7 +100,7 @@ export function clesDeLaSession(file: SessionFile): Map<CategoriePicto, Set<stri
 }
 
 /** Lit un picto en URI `data:`, ou `undefined` s'il manque ou si la cle est douteuse. */
-async function lisUnPicto(dossier: string, categorie: CategoriePicto, cle: string): Promise<string | undefined> {
+export async function lisUnPicto(dossier: string, categorie: CategoriePicto, cle: string): Promise<string | undefined> {
   if (!cleSure(cle)) return undefined;
   for (const extension of EXTENSIONS[categorie]) {
     const contenu = await readFile(join(dossier, categorie, `${cle}${extension}`)).catch(() => undefined);
@@ -132,6 +139,14 @@ export async function chargeLHabillage(dossier: string = DEFAULT_PICTOS_DIR): Pr
     regles,
     couleurs: Object.fromEntries(REGLES.map(([cle, vive, matte]) => [cle, { vive, matte }])),
   };
+}
+
+/** L'image de chaque arme, par cle stat.ink, pour l'onglet « Armes ». Une image absente est omise. */
+export async function chargeLesImagesDesArmes(dossier: string = DEFAULT_PICTOS_DIR): Promise<Record<string, string>> {
+  const lues = await Promise.all(
+    armesEnAnglais().map(async ({ cle }) => [cle, await lisUnPicto(dossier, "armes", cle)] as const),
+  );
+  return Object.fromEntries(lues.filter((lue): lue is [string, string] => lue[1] !== undefined));
 }
 
 /**

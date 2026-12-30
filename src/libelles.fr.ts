@@ -44,33 +44,34 @@ const MODES: Record<string, string> = {
   tricolor: "Guerre de Territoire tricolore", // Tricolor Turf War
 };
 
-/** Stages, par cle stat.ink. */
-const STAGES: Record<string, string> = {
-  yunohana: "Canyon aux colonnes",
-  gonzui: "Banlieue Balibot",
-  kinmedai: "Galeries Guppy",
-  mategai: "Réservoir Rigadelle",
-  namero: "Casse Rascasse",
-  yagara: "Marché Grefin",
-  masaba: "Pont Esturgeon",
-  mahimahi: "Club Ca$halot",
-  zatou: "Supermarché Cétacé",
-  chozame: "Chantier Narval",
-  amabi: "Institut Calam'arts",
-  sumeshi: "Parc Carapince",
-  hirame: "Lotissement Filament",
-  kusaya: "Sources Sauret",
-  manta: "Manta Maria",
-  nampla: "Ruines Uma'mi",
-  taraport: "Halles de Port-merlu",
-  kombu: "Piste Méroule",
-  takaashi: "Quartier Crabe-ciels",
-  ohyo: "Chaland Flétan",
-  negitoro: "Mine marine",
-  baigai: "Arène Méca-ramen",
-  kajiki: "Terminal Rorqual",
-  ryugu: "Gare Aiguillat",
-  decaline: "Passage Turbot",
+/** Stages, par cle stat.ink, dans leur ordre d'arrivee dans le jeu. */
+const STAGES: Record<string, { francais: string; anglais: string }> = {
+  yunohana: { francais: "Canyon aux colonnes", anglais: "Scorch Gorge" },
+  gonzui: { francais: "Banlieue Balibot", anglais: "Eeltail Alley" },
+  kinmedai: { francais: "Galeries Guppy", anglais: "Museum d'Alfonsino" },
+  mategai: { francais: "Réservoir Rigadelle", anglais: "Undertow Spillway" },
+  namero: { francais: "Casse Rascasse", anglais: "Mincemeat Metalworks" },
+  yagara: { francais: "Marché Grefin", anglais: "Hagglefish Market" },
+  masaba: { francais: "Pont Esturgeon", anglais: "Hammerhead Bridge" },
+  mahimahi: { francais: "Club Ca$halot", anglais: "Mahi-Mahi Resort" },
+  zatou: { francais: "Supermarché Cétacé", anglais: "MakoMart" },
+  chozame: { francais: "Chantier Narval", anglais: "Sturgeon Shipyard" },
+  amabi: { francais: "Institut Calam'arts", anglais: "Inkblot Art Academy" },
+  sumeshi: { francais: "Parc Carapince", anglais: "Wahoo World" },
+  hirame: { francais: "Lotissement Filament", anglais: "Flounder Heights" },
+  kusaya: { francais: "Sources Sauret", anglais: "Brinewater Springs" },
+  manta: { francais: "Manta Maria", anglais: "Manta Maria" },
+  nampla: { francais: "Ruines Uma'mi", anglais: "Um'ami Ruins" },
+  taraport: { francais: "Halles de Port-merlu", anglais: "Barnacle & Dime" },
+  kombu: { francais: "Piste Méroule", anglais: "Humpback Pump Track" },
+  takaashi: { francais: "Quartier Crabe-ciels", anglais: "Crableg Capital" },
+  ohyo: { francais: "Chaland Flétan", anglais: "Shipshape Cargo Co." },
+  negitoro: { francais: "Mine marine", anglais: "Bluefin Depot" },
+  baigai: { francais: "Arène Méca-ramen", anglais: "Robo ROM-en" },
+  kajiki: { francais: "Terminal Rorqual", anglais: "Marlin Airport" },
+  ryugu: { francais: "Gare Aiguillat", anglais: "Lemuria Hub" },
+  decaline: { francais: "Passage Turbot", anglais: "Urchin Underpass" },
+  grand_arena: { francais: "Clabousse Arena", anglais: "Grand Splatlands Bowl" },
 };
 
 /** Libelle francais d'un mode, ou son nom anglais si la cle est inconnue. */
@@ -132,6 +133,7 @@ const STAGES_SPLATNET: Record<string, string> = {
   "22": "negitoro", // Bluefin Depot
   "23": "kajiki", // Marlin Airport
   "24": "ryugu", // Lemuria Hub
+  "25": "grand_arena", // Grand Splatlands Bowl
   "26": "decaline", // Urchin Underpass
   "107": "grand_arena", // Grand Splatlands Bowl
 };
@@ -143,7 +145,14 @@ export function cleDuStageSplatnet(numero: string): string | undefined {
 
 /** Libelle francais d'un stage, ou son nom anglais si la cle est inconnue. */
 export function libelleDuStage(cle: string | undefined, anglais?: string): string {
-  return (cle !== undefined ? STAGES[cle] : undefined) ?? anglais ?? cle ?? "stage inconnu";
+  return (cle !== undefined ? STAGES[cle]?.francais : undefined) ?? anglais ?? cle ?? "stage inconnu";
+}
+
+/** Tous les stages, avec leur nom dans les deux langues, par ordre alphabetique francais. */
+export function stagesConnus(): { cle: string; francais: string; anglais: string }[] {
+  return Object.entries(STAGES)
+    .map(([cle, noms]) => ({ cle, ...noms }))
+    .sort((a, b) => a.francais.localeCompare(b.francais, "fr"));
 }
 
 /** Lobbies, tels que stat.ink les nomme, sous leur nom francais en jeu. */

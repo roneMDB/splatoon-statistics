@@ -5,6 +5,7 @@ import {
   nomDeGyml,
   nomDImageDeStage,
   numeroNintendo,
+  planDesPlans,
   planDeTelechargement,
 } from "../../scripts/correspondancesPictos.ts";
 
@@ -69,8 +70,21 @@ describe("planDeTelechargement", () => {
         { source: `${LEANNY}/images/subspe/Wsb_Bomb_Robot00.png`, cible: "sous/robotbomb.png" },
         { source: `${LEANNY}/images/subspe/Wsp_SpFirework00.png`, cible: "speciales/decoy.png" },
         { source: `${LEANNY}/images/stage/Vss_Kaisou.png`, cible: "stages/masaba.png" },
+        { source: `${LEANNY}/images/stageL/Vss_Kaisou.png`, cible: "paysages/masaba.png" },
       ]),
     );
+  });
+
+  test("un stage a deux numeros est trouve par celui que le jeu connait", () => {
+    const plan = planDeTelechargement({
+      armes: [],
+      stages: [{ key: "grand_arena", aliases: ["107", "25"] }],
+      armesMush: [],
+      scenesMush: [{ Id: 25, __RowId: "Vss_Manbou00" }],
+      existe: () => true,
+    });
+    expect(plan.manquants).toEqual([]);
+    expect(plan.telechargements.map((t) => t.cible)).toContain("stages/grand_arena.png");
   });
 
   test("couvre les regles, les lobbies, la tricolore, les medailles et les polices", () => {
@@ -122,8 +136,41 @@ describe("planDeTelechargement", () => {
       existe: (chemin) => !chemin.includes("Vss_"),
     });
 
-    expect(plan.manquants).toEqual(["arme nouvelle", "stage masaba"]);
+    expect(plan.manquants).toEqual(["arme nouvelle", "stage masaba", "paysage masaba"]);
     expect(plan.telechargements.some((t) => t.cible.startsWith("stages/"))).toBe(false);
+  });
+});
+
+describe("planDesPlans", () => {
+  const fichier = (name: string, timestamp = "2023-01-01T00:00:00Z") => ({ name, url: `https://x/${name}`, timestamp });
+  const umami = { key: "nampla", aliases: ["5"], name: { en_US: "Um'ami Ruins" } };
+
+  test("garde la version du jeu la plus recente, malgre les variantes d'orthographe", () => {
+    const { telechargements } = planDesPlans(
+      [umami],
+      [
+        fichier("S3_Map_Umami_Ruins_Splat_Zones_8.0.jpg"),
+        fichier("S3_Map_Umami_Ruins_Splat_Zones_10.0.png"),
+        fichier("S3_Map_Um'ami_Ruins_Splat_Zones.jpg", "2026-01-01T00:00:00Z"),
+      ],
+    );
+    expect(telechargements).toEqual([
+      { source: "https://x/S3_Map_Umami_Ruins_Splat_Zones_10.0.png", cible: "plans/nampla_area.png" },
+    ]);
+  });
+
+  test("ignore la tricolore, les variantes et les stages inconnus, et signale les plans absents", () => {
+    const { telechargements, manquants } = planDesPlans(
+      [umami],
+      [
+        fichier("S3_Map_Umami_Ruins_Tricolor_Turf_War.jpg"),
+        fichier("S3_Map_Umami_Ruins_Turf_War_5.1_dropped.jpg"),
+        fichier("S3_Map_Ailleurs_Turf_War.jpg"),
+      ],
+    );
+    expect(telechargements).toEqual([]);
+    expect(manquants).toHaveLength(5);
+    expect(manquants).toContain("plan nampla nawabari");
   });
 });
 

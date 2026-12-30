@@ -11,6 +11,9 @@
  * sont pas dans le depot, qui est public. Ils sont ranges par nom francais.
  */
 
+import { armesEnAnglais } from "./armes.en.ts";
+import { nomDeLArme } from "./libelles.fr.ts";
+
 export type Mesure = "kill" | "assist" | "death" | "special" | "inked";
 export type Mesures = Record<Mesure, number>;
 
@@ -28,6 +31,9 @@ export type FacteursDesArmes = {
 
 export type CritereDArme = {
   nom: string;
+  /** Cle stat.ink et nom anglais ; absents pour une arme que les tables ne connaissent pas encore. */
+  cle?: string;
+  anglais?: string;
   /** Nombre de mes parties avec cette arme. */
   jouees: number;
   facteurs: Mesures;
@@ -112,6 +118,14 @@ export function lisLesFacteurs(brut: unknown): FacteursDesArmes | undefined {
   };
 }
 
+/** Cle et nom anglais de chaque arme, par nom francais et par nom anglais : le site melange parfois les deux. */
+const IDENTITES = new Map(
+  armesEnAnglais().flatMap((arme) => [
+    [normalise(arme.anglais), arme] as const,
+    [normalise(nomDeLArme(arme.cle, arme.anglais)), arme] as const,
+  ]),
+);
+
 /** Les criteres de chaque arme, avec mes parties jouees (`mesArmes` : le nom francais de l'arme de chacune). */
 export function criteresDesArmes(
   { armes, manches, calculeLe }: FacteursDesArmes,
@@ -121,7 +135,7 @@ export function criteresDesArmes(
   for (const arme of mesArmes) jouees.set(normalise(arme), (jouees.get(normalise(arme)) ?? 0) + 1);
   return {
     poids: POIDS,
-    armes: armes.map((arme) => ({ ...arme, jouees: jouees.get(normalise(arme.nom)) ?? 0 })),
+    armes: armes.map((arme) => ({ ...arme, ...IDENTITES.get(normalise(arme.nom)), jouees: jouees.get(normalise(arme.nom)) ?? 0 })),
     ...(manches !== undefined ? { manches } : {}),
     ...(calculeLe !== undefined ? { calculeLe } : {}),
   };
