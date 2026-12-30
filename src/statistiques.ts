@@ -233,7 +233,7 @@ function enGroupe(accumulateur: Accumulateur): Groupe {
 }
 
 /** Regroupe par une cle ; les groupes les plus joues d'abord. */
-function regroupe(
+export function regroupe(
   matchs: readonly StatinkBattle[],
   cleDe: (match: StatinkBattle) => { cle: string; nom: string } | undefined,
 ): Groupe[] {
@@ -280,7 +280,8 @@ function arme(match: StatinkBattle) {
 /** Criteres sur les matchs : des cles stat.ink, absentes quand on prend tout. */
 export type CriteresDeMatch = { lobby?: string; mode?: string; stage?: string; arme?: string };
 
-const CRITERES = { lobby, mode, stage, arme } as const;
+/** Ce que chaque critere lit d'un match : sa cle et son nom francais. */
+export const CRITERES = { lobby, mode, stage, arme } as const;
 
 /** Les matchs qui repondent a tous les criteres donnes. */
 export function filtreLesMatchs(matchs: readonly StatinkBattle[], criteres: CriteresDeMatch): StatinkBattle[] {

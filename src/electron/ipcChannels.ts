@@ -38,6 +38,12 @@ export const IPC = {
   listeDesMaps: "maps:liste",
   /** La vue en grand et les plans d'une map. */
   imagesDeLaMap: "maps:images",
+  /** Mon bilan sur chaque map. */
+  bilanDesMaps: "maps:bilan",
+  /** Mes notes de strategie, toutes maps confondues. */
+  notesDesMaps: "maps:notes",
+  /** Garde une note de strategie. */
+  enregistreNoteDeMap: "maps:note-enregistre",
   /** Redige le compte rendu d'une session ecrite. */
   buildReport: "report:build",
   /** Fabrique la planche de manches d'une session et l'ecrit en PNG. */
@@ -246,6 +252,11 @@ export type SplatoonApi = {
   listeDesMaps: () => Promise<import("../maps.ts").MapDuJeu[]>;
   /** Vue en grand et plans par mode d'une map, par cle stat.ink. */
   imagesDeLaMap: (cle: string) => Promise<import("../maps.ts").ImagesDeLaMap>;
+  /** Mon bilan par cle de map ; une map jamais jouee est absente. */
+  bilanDesMaps: (lieu: import("../bilanDesMaps.ts").Lieu) => Promise<Record<string, import("../bilanDesMaps.ts").BilanDeMap>>;
+  notesDesMaps: () => Promise<import("../notesDesMaps.ts").NotesDesMaps>;
+  /** Un texte vide efface la note. */
+  enregistreNoteDeMap: (note: { cle: string; sujet: import("../notesDesMaps.ts").Sujet; texte: string }) => Promise<void>;
   /** Rend le compte rendu en Markdown, pret a etre colle. */
   buildReport: (input: BuildReportInput) => Promise<string>;
   /**

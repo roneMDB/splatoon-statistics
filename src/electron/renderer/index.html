@@ -579,21 +579,69 @@
           <!-- Les maps du jeu : la grille, ou une map ouverte (voir maps.js). -->
           <section class="envois maps" id="maps" role="tabpanel" aria-labelledby="onglet-maps" hidden>
             <p class="maps__etat" id="maps-etat" role="status" hidden></p>
+            <div class="maps__vues maps__sous-onglets" role="group" aria-label="Vue des maps" id="maps-sous-onglets">
+              <button type="button" class="maps__vue" id="bouton-maps-vue-liste" aria-pressed="true">Toutes les maps</button>
+              <button type="button" class="maps__vue" id="bouton-maps-vue-preparation" aria-pressed="false">Préparer une compétition</button>
+              <button type="button" class="maps__vue" id="bouton-maps-vue-tirage" aria-pressed="false">Tirage au sort</button>
+            </div>
+
             <div id="maps-liste">
               <div class="maps__filtres">
                 <input type="search" id="maps-recherche" placeholder="Chercher une map (FR ou EN)" aria-label="Chercher une map" />
+                <select id="maps-tri" aria-label="Trier les maps">
+                  <option value="nom">Par nom</option>
+                  <option value="faibles">Mes plus faibles d'abord</option>
+                  <option value="fortes">Mes plus fortes d'abord</option>
+                </select>
+                <select id="maps-lieu" aria-label="Parties comptées dans le bilan">
+                  <option value="tout">Toutes mes parties</option>
+                  <option value="prive">Matchs privés</option>
+                  <option value="ligne">Parties en ligne</option>
+                </select>
+                <label><input type="checkbox" id="maps-en-jeu" /> En jeu maintenant</label>
                 <span class="maps__compte" id="maps-compte" role="status"></span>
               </div>
               <div class="maps__grille" id="maps-grille"></div>
             </div>
+
+            <div id="maps-preparation" hidden>
+              <div class="maps__filtres">
+                <select id="prepa-mode" aria-label="Mode"></select>
+                <select id="prepa-map" aria-label="Map"></select>
+                <button type="button" id="bouton-prepa-ajouter">Ajouter</button>
+                <button type="button" class="bouton--discret" id="bouton-prepa-copier">Copier la liste</button>
+                <button type="button" class="bouton--discret" id="bouton-prepa-vider">Vider</button>
+              </div>
+              <div class="maps__manches" id="prepa-manches"></div>
+            </div>
+
+            <div id="maps-tirage" hidden>
+              <div class="maps__filtres">
+                <label>Manches <input type="number" id="tirage-nombre" min="1" max="25" value="7" /></label>
+                <div class="maps__modes" role="group" aria-label="Modes à tirer" id="tirage-modes"></div>
+              </div>
+              <div class="maps__filtres">
+                <button type="button" id="bouton-tirage">Tirer au sort</button>
+                <button type="button" class="bouton--discret" id="bouton-tirage-copier" disabled>Copier pour Discord</button>
+                <button type="button" class="bouton--discret" id="bouton-tirage-preparer" disabled>Ajouter à la préparation</button>
+              </div>
+              <ol class="maps__tirage" id="tirage-liste"></ol>
+            </div>
+
             <div class="maps__fiche" id="maps-fiche" hidden>
               <div class="envois__entete">
                 <h3 id="maps-nom"></h3>
-                <button type="button" class="bouton--discret" id="bouton-maps-retour">Toutes les maps</button>
+                <button type="button" class="bouton--discret" id="bouton-maps-retour">Retour</button>
               </div>
               <p class="maps__anglais" id="maps-anglais" lang="en"></p>
-              <div class="maps__vues" role="group" aria-label="Image affichée" id="maps-vues"></div>
+              <div id="maps-rotation"></div>
+              <div class="maps__vues" role="group" aria-label="Mode affiché" id="maps-vues"></div>
               <img class="maps__image" id="maps-image" alt="" hidden />
+              <p class="maps__anglais" id="maps-sans-image" hidden></p>
+              <label class="maps__titre" for="maps-note" id="maps-note-titre">Mes notes</label>
+              <textarea class="maps__note" id="maps-note" rows="4" maxlength="5000" placeholder="Placements, chemins, armes à sortir…"></textarea>
+              <span class="maps__anglais" id="maps-note-etat" role="status"></span>
+              <div id="maps-bilan"></div>
             </div>
           </section>
 

@@ -32,6 +32,8 @@ import {
   updateSessionMeta,
 } from "../sessionList.ts";
 import { armesConnues } from "../armes.fr.ts";
+import { estUnLieu } from "../bilanDesMaps.ts";
+import { creeLesNotesDesMaps } from "../notesDesMaps.ts";
 import { chargeLesImagesDeLaMap, chargeLesMaps } from "../maps.ts";
 import { toBattleRows } from "../battleRows.ts";
 import { toBattleDetail } from "../battleDetail.ts";
@@ -177,6 +179,10 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
+/** Notes de strategie par map, a cote de l'historique. */
+const CHEMIN_DES_NOTES = join(app.getPath("userData"), "notes-maps.json");
+const notesDesMaps = creeLesNotesDesMaps(CHEMIN_DES_NOTES);
+
 /**
  * Sauvegarde vers Google Drive (voir `src/sauvegarde.ts`). Chaque canal qui
  * ecrit sur disque la demande une fois l'ecriture faite ; la suppression d'une
@@ -190,6 +196,7 @@ const sauvegarde = creeLaSauvegarde({
   destination: destinationDeSauvegarde(REGLAGES.sauvegarde.dossier, homedir()),
   cheminReglages: cheminDesReglages(),
   dossierSessions: DEFAULT_OUT_DIR,
+  cheminNotes: CHEMIN_DES_NOTES,
   // `historique` est declare plus bas : il n'est appele qu'a la copie.
   exporteLHistorique: (chemin) => historique.exporte(chemin),
 });
@@ -427,6 +434,12 @@ ipcMain.handle(IPC.imagesDesArmes, () => chargeLesImagesDesArmes());
 ipcMain.handle(IPC.listeDesMaps, () => chargeLesMaps());
 
 ipcMain.handle(IPC.imagesDeLaMap, (_event, cle: unknown) => chargeLesImagesDeLaMap(String(cle)));
+
+ipcMain.handle(IPC.bilanDesMaps, (_event, lieu: unknown) => statistiques.maps(estUnLieu(lieu) ? lieu : "tout"));
+
+ipcMain.handle(IPC.notesDesMaps, () => notesDesMaps.lis());
+
+ipcMain.handle(IPC.enregistreNoteDeMap, (_event, note: unknown) => puisSauvegarde(notesDesMaps.enregistre(note)));
 
 /**
  * Les sections viennent de la fenetre : on les valide avant de lire quoi que

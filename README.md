@@ -54,7 +54,7 @@ vos parties partent sur stat.ink au fil de la session, sans terminal ouvert.
 Sous le bouton, l'application dit où en est la veille (rattrapage, attente avec le décompte avant la prochaine vérification,
 rafraîchissement des jetons) et en fait le bilan. À droite, cinq onglets :
 **Nouvelle session** (le formulaire de récupération), **Statistiques** (voir
-plus bas), **Armes** (les critères de performance de Splatelo pour chaque arme, avec son image et ses noms français et anglais), **Maps** (les maps du jeu, nom français et anglais, vue en grand et plan vu de dessus dans chaque mode) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
+plus bas), **Armes** (les critères de performance de Splatelo pour chaque arme, avec son image et ses noms français et anglais), **Maps** (voir plus bas) et **Parties envoyées**, ouvert au lancement, qui liste les parties jour
 par jour : heure, mode, stage, résultat et score, mes chiffres (kills/assistances/morts ·
 spéciaux, ou œufs d'or et vagues en Salmon Run), puis « envoyée ✓ » avec un lien
 vers stat.ink, ou « échec de l'envoi » (la réponse de stat.ink au survol) et un
@@ -132,6 +132,27 @@ et par arme). S'y ajoutent :
 - **les sessions enregistrées** : bilan contre chaque équipe adverse nommée, et
   ressenti saisi face au résultat ;
 - **Exporter en CSV** : tout l'historique, en CSV pour Excel (séparateur `;`).
+
+### Maps
+
+L'onglet **Maps** liste les maps du jeu, nom français et anglais, avec mon taux
+de victoire sur chacune et celles de la rotation en cours. On les trie par nom, des
+plus faibles ou des plus fortes (au moins 5 parties décidées, sinon la map finit
+la liste), et le bilan compte toutes mes parties, les matchs privés ou les
+parties en ligne. Une map s'ouvre sur :
+
+- sa vue en grand et son plan vu de dessus dans chaque mode ;
+- mon bilan, tous modes confondus ou mode par mode : victoires, note, K/A/M,
+  meilleure arme, dernières parties, et ce qu'il faut **travailler** (victoires,
+  morts, spéciaux, éliminations en retrait de mes moyennes dans ce mode ; règles
+  dans `src/bilanDesMaps.ts`) ;
+- mes **notes de stratégie**, pour la map et pour chaque mode, enregistrées au
+  fil de la frappe dans `notes-maps.json`, à côté de l'historique.
+
+**Préparer une compétition** réunit les maps et modes annoncés : plan, bilan,
+points à travailler et notes de chaque manche. **Tirage au sort** compose une
+série pour une intra : jamais deux fois la même map, des modes qui tournent, et
+une liste à coller dans Discord ou à ajouter à la préparation.
 
 #### Le pilote de s3s
 
@@ -242,7 +263,9 @@ le dossier que synchronise Google Drive pour ordinateur. Un Drive en anglais
 - **Ce qui est copié :** `settings.json` (le compte, les objectifs, les seuils)
   et `data\sessions`, rangés comme dans `Documents\Splatoon Statistics`, et
   `historique.sqlite`, l'historique des parties : un instantané cohérent de la
-  base (`VACUUM INTO`), recopié seulement si son contenu a changé. Les
+  base (`VACUUM INTO`), recopié seulement si son contenu a changé, et
+  `notes-maps.json`, les notes de stratégie (à remettre dans
+  `%APPDATA%\Splatoon Statistics` pour les restaurer). Les
   planches se regénèrent depuis les sessions, et le cache `.resumes.json` se
   reconstruit seul : ils ne sont pas copiés.
 - **Quand :** quelques secondes après chaque modification (session récupérée,
@@ -681,6 +704,8 @@ structure, types et valeurs dont le code dépend.
 | `src/report/index.ts` | Assemble le document Markdown |
 | `src/report/planche.ts` | Planche de manches en HTML, pure et testée sans navigateur |
 | `src/reportCli.ts` | `npm run report` : le même document sur la sortie standard |
+| `src/bilanDesMaps.ts` | Mon bilan par map et par mode, et les points à travailler |
+| `src/notesDesMaps.ts` | Notes de stratégie par map et par mode, dans `notes-maps.json` |
 | `src/sauvegarde.ts` | Copie additive vers Google Drive, regroupée après chaque écriture |
 | `src/store.ts` | Écriture du fichier de session, et complétion d'une session déjà écrite |
 | `src/cli.ts` | Arguments, câblage, récapitulatif console |
@@ -709,7 +734,9 @@ structure, types et valeurs dont le code dépend.
 | `src/electron/renderer/serie.js` | Résumé de la dernière série et bandeau de fatigue, dans « Parties envoyées » |
 | `src/electron/renderer/statistiques.js` | Onglet « Statistiques » : cartes, grille, courbes, rotation, club |
 | `src/electron/renderer/armes.js` | Critères de performance de Splatelo, arme par arme |
-| `src/electron/renderer/maps.js` | Onglet « Maps » : noms français et anglais, images et plans par mode |
+| `src/electron/renderer/maps.js` | Onglet « Maps » : grille et fiche d'une map |
+| `src/electron/renderer/preparation.js` | Préparation d'une compétition et tirage au sort (`tirage.js`, partie pure testée) |
+| `src/electron/renderer/mapsDonnees.js` | Ce que partagent ces vues : maps, bilans, notes, rotation |
 | `src/electron/renderer/envois.js` | Parties envoyées (l'historique), jour par jour, dépliables sur leurs statistiques |
 | `src/electron/renderer/markdown.js` | Rendu de l'aperçu. Moitié pure testée, DOM sans `innerHTML` |
 

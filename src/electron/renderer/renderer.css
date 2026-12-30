@@ -1502,8 +1502,165 @@ button:disabled {
   margin: 0 0 12px;
 }
 
-.maps__filtres input {
-  width: 22em;
+.maps__filtres input[type="search"] {
+  width: 20em;
+}
+
+.maps__filtres input[type="number"] {
+  width: 5em;
+}
+
+.maps__filtres button {
+  align-self: center;
+}
+
+.maps__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+#maps .maps__sous-onglets {
+  margin: 0 0 14px;
+}
+
+.maps__map .maps__bilan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.maps__map .maps__pastille {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 1px solid var(--trait);
+  border-radius: 50%;
+}
+
+.maps__en-jeu {
+  margin: 4px 0 0;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.maps__titre {
+  display: block;
+  margin: 18px 0 6px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.maps__note {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+
+.maps__note-lue {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#maps-bilan {
+  margin-top: 14px;
+}
+
+.maps__points {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.maps__dernieres {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.maps__dernieres li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--trait);
+  font-size: 13.5px;
+}
+
+.maps__manches {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.maps__manche {
+  padding: 12px 14px;
+  border: 2px solid var(--trait);
+  border-radius: 10px;
+  background: var(--fond-champ);
+}
+
+.maps__manche-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.maps__manche-entete h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.maps__manche .maps__image {
+  max-width: 420px;
+}
+
+.maps__manche-texte .maps__anglais {
+  margin: 8px 0;
+}
+
+.maps__actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.maps__actions .maps__petit {
+  padding: 3px 10px 2px;
+  font-size: 12.5px;
+}
+
+.maps__tirage {
+  margin: 0;
+  padding-left: 28px;
+}
+
+.maps__tirage li {
+  margin-bottom: 8px;
+}
+
+.maps__tirage img {
+  width: 96px;
+  margin-right: 10px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+.maps__tirage li > span {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.maps__tirage .maps__anglais {
+  display: block;
 }
 
 .maps__compte {

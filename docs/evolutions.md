@@ -51,6 +51,11 @@ Pistes notées le 28/11/2026. ✅ = fait, ⏸ = pas fait (raison donnée).
 - ✅ Objectifs par arme suivis de série en série.
 - ✅ Ressenti saisi rapproché du résultat de la session.
 
+## Maps
+
+- ✅ Bilan par map et par mode, notes de stratégie, préparation de compétition, tirage au sort, rotation en cours.
+- ⏸ Plan annotable (flèches, positions) à envoyer sur Discord : écarté pour l'instant.
+
 ## Technique
 
 - ✅ `historique.sqlite` copié par la sauvegarde.

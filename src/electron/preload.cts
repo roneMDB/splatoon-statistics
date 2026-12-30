@@ -31,6 +31,9 @@ const CANAUX = {
   imagesDesArmes: "armes:images",
   listeDesMaps: "maps:liste",
   imagesDeLaMap: "maps:images",
+  bilanDesMaps: "maps:bilan",
+  notesDesMaps: "maps:notes",
+  enregistreNoteDeMap: "maps:note-enregistre",
   buildReport: "report:build",
   buildPlanche: "planche:build",
   revealPlanche: "planche:reveal",
@@ -104,6 +107,12 @@ contextBridge.exposeInMainWorld("splatoonApi", {
   listeDesMaps: () => ipcRenderer.invoke(CANAUX.listeDesMaps),
 
   imagesDeLaMap: (cle: string) => ipcRenderer.invoke(CANAUX.imagesDeLaMap, cle),
+
+  bilanDesMaps: (lieu: string) => ipcRenderer.invoke(CANAUX.bilanDesMaps, lieu),
+
+  notesDesMaps: () => ipcRenderer.invoke(CANAUX.notesDesMaps),
+
+  enregistreNoteDeMap: (note: unknown) => ipcRenderer.invoke(CANAUX.enregistreNoteDeMap, note),
 
   buildReport: (input: unknown) => ipcRenderer.invoke(CANAUX.buildReport, input),
 

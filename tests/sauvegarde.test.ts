@@ -7,6 +7,7 @@ import {
   creeLaSauvegarde,
   destinationDeSauvegarde,
   HISTORIQUE_DANS_LA_SAUVEGARDE,
+  NOTES_DANS_LA_SAUVEGARDE,
   sauvegarde,
   SOUS_DOSSIER_DE_SAUVEGARDE,
 } from "../src/sauvegarde.ts";
@@ -206,4 +207,13 @@ describe("creeLaSauvegarde", () => {
     expect(reprise.erreur).toBeUndefined();
     expect(reprise.derniere).toMatchObject({ copies: 3 });
   });
+});
+
+test("les notes des maps sont copiees ; tant qu'il n'y en a pas, rien ne manque", async () => {
+  const cheminNotes = join(travail, "notes-maps.json");
+  await sauvegarde({ ...options(), cheminNotes });
+  expect(existsSync(join(cible, NOTES_DANS_LA_SAUVEGARDE))).toBe(false);
+  await writeFile(cheminNotes, '{"masaba":{"area":"hauteur"}}');
+  await sauvegarde({ ...options(), cheminNotes });
+  expect(await readFile(join(cible, NOTES_DANS_LA_SAUVEGARDE), "utf8")).toContain("hauteur");
 });

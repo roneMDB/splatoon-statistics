@@ -66,13 +66,13 @@ export const pct = (partie, total) => (total === 0 ? "—" : `${Math.round((part
 export const enNote = (note) => note.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** @param {{ victoires: number; defaites: number }} g */
-const taux = (g) => (g.victoires + g.defaites === 0 ? undefined : g.victoires / (g.victoires + g.defaites));
+export const taux = (g) => (g.victoires + g.defaites === 0 ? undefined : g.victoires / (g.victoires + g.defaites));
 
 /**
  * Couleur d'un taux de victoire : defaite (0) -> gris (0,5) -> victoire (1).
  * @param {number | undefined} valeur
  */
-function couleurDuTaux(valeur) {
+export function couleurDuTaux(valeur) {
   if (valeur === undefined) return "transparent";
   const ecart = Math.min(1, Math.abs(valeur - 0.5) * 2);
   const pole = valeur >= 0.5 ? "var(--victoire)" : "var(--defaite)";
@@ -446,14 +446,14 @@ const dateDatee = (iso) =>
   new Date(iso).getFullYear() === new Date().getFullYear() ? dateCourte(iso) : new Date(iso).toLocaleDateString("fr-FR");
 
 /** @param {string} iso */
-const heureCourte = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+export const heureCourte = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 /**
  * Un bouton qui ouvre une page stat.ink.
  * @param {string} texte
  * @param {string} url
  */
-function lienStatink(texte, url) {
+export function lienStatink(texte, url) {
   const bouton = el("button", "bouton--discret stats__lien", texte);
   bouton.type = "button";
   bouton.title = "Ouvrir sur stat.ink";

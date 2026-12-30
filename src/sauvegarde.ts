@@ -96,6 +96,9 @@ async function copieSiChange(source: string, cible: string): Promise<boolean> {
   return true;
 }
 
+/** Nom de la copie des notes de strategie par map dans la sauvegarde. */
+export const NOTES_DANS_LA_SAUVEGARDE = "notes-maps.json";
+
 /** Nom de la copie de l'historique des parties dans la sauvegarde. */
 export const HISTORIQUE_DANS_LA_SAUVEGARDE = "historique.sqlite";
 
@@ -122,7 +125,7 @@ async function copieLHistorique(exporte: (chemin: string) => void | Promise<void
 }
 
 /**
- * Sauvegarde `settings.json`, les sessions et l'historique des parties. Le cache des resumes
+ * Sauvegarde `settings.json`, les sessions, les notes des maps et l'historique des parties. Le cache des resumes
  * (`.resumes.json`) et tout fichier cache sont laisses : ils se reconstruisent.
  * Un `cheminReglages` vide (tests) ou un fichier absent n'est pas une erreur.
  */
@@ -130,6 +133,8 @@ export async function sauvegarde(options: {
   destination: Destination;
   cheminReglages: string;
   dossierSessions: string;
+  /** Notes de strategie par map (`src/notesDesMaps.ts`) ; le fichier n'existe qu'a la premiere note. */
+  cheminNotes?: string;
   /** Ecrit une copie de l'historique des parties a ce chemin. Absent : pas d'historique. */
   exporteLHistorique?: (chemin: string) => void | Promise<void>;
 }): Promise<BilanDeSauvegarde> {
@@ -159,6 +164,10 @@ export async function sauvegarde(options: {
   for (const nom of noms.sort()) {
     if (!nom.endsWith(".json") || nom.startsWith(".")) continue;
     compte(await copieSiChange(join(options.dossierSessions, nom), join(dossierDesSessions, nom)));
+  }
+
+  if (options.cheminNotes !== undefined && existsSync(options.cheminNotes)) {
+    compte(await copieSiChange(options.cheminNotes, join(destination.chemin, NOTES_DANS_LA_SAUVEGARDE)));
   }
 
   if (options.exporteLHistorique !== undefined) {
@@ -194,6 +203,7 @@ export type OptionsDeLaSauvegarde = {
   destination: Destination;
   cheminReglages: string;
   dossierSessions: string;
+  cheminNotes?: string;
   exporteLHistorique?: (chemin: string) => void | Promise<void>;
   fichierDEtat?: string;
   /** Delai qui regroupe les ecritures rapprochees en une seule copie. */

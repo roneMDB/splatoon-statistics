@@ -6,6 +6,7 @@
  * argument.
  */
 
+import { bilanDesMaps, type BilanDeMap, type Lieu } from "../bilanDesMaps.ts";
 import type { Historique } from "../historique.ts";
 import type { FacteursDesArmes } from "../notePerf.ts";
 import type { ObjectifsArme } from "../reglages.ts";
@@ -255,6 +256,11 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
     return avecMonBilan(lisLesCreneaux(lus, horloge()), calculeLesStatistiques(base.matchs(), []));
   }
 
+  /** Mon bilan sur chaque map, sur toute la base. */
+  async function maps(lieu: Lieu): Promise<Record<string, BilanDeMap>> {
+    return bilanDesMaps(dependances.base().matchs(), lieu, await dependances.facteurs?.());
+  }
+
   async function lisLeClub(): Promise<CompteDuClub[]> {
     const comptes: CompteDuClub[] = [];
     // L'un apres l'autre : stat.ink n'aime pas les rafales.
@@ -282,5 +288,5 @@ export function creeLeGestionnaireDeStatistiques(dependances: {
     return club.valeur;
   }
 
-  return { ecran, note, serie, rotation, duClub };
+  return { ecran, note, serie, rotation, maps, duClub };
 }
